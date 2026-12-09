@@ -1,0 +1,38 @@
+
+PHPUnit 11.5.58 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.4.28
+
+....................                                              20 / 20 (100%)
+
+Time: 00:04.867, Memory: 8.00 MB
+
+Database Integrity (DsmOirs\Tests\Unit\DatabaseIntegrity)
+ ✔ Rechaza insercion con campo obligatorio null
+ ✔ Rechaza clave foranea establecimiento inexistente
+ ✔ Rechaza check email consentido sin correo
+ ✔ Persistencia real tras cerrar y reabrir conexion
+ ✔ Rechaza duplicado con misma idempotency key
+
+Domain Core (DsmOirs\Tests\Unit\DomainCore)
+ ✔ Valida run chileno modulo 11 validos
+ ✔ Rechaza run chileno invalido
+ ✔ Calcula 15 dias habiles saltando fines de semana y feriado 12 octubre
+ ✔ Calcula 15 dias habiles saltando fiestas patrias
+ ✔ Clasificacion semaforo en valores de frontera
+
+Portal And Aws Compat (DsmOirs\Tests\Unit\PortalAndAwsCompat)
+ ✔ Verifica hash word press moderno con prefijo wp
+ ✔ Endpoint health y portal config publico
+ ✔ Admin puede editar portal y establecimientos con rbac
+ ✔ Normaliza clave centro con tildes en reporte comunal
+ ✔ Produccion exige jwt secret y bloquea fecha simulada
+ ✔ Consulta publica enmascara pii y valida centros y feriados
+
+Security Services (DsmOirs\Tests\Unit\SecurityServices)
+ ✔ Hashing bcrypt coste 12 y bloqueo fuerza bruta al quinto intento
+ ✔ Rbac aisla establecimientos para encargado local
+ ✔ Jwt efimero disociado impide reutilizacion y no guarda datos nominales
+ ✔ Bitacora auditoria encadenada detecta integridad
+
+OK (20 tests, 93 assertions)

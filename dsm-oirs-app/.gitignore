@@ -1,0 +1,7 @@
+/vendor/
+.env
+storage/*.sqlite
+storage/*.sqlite-journal
+storage/json/*.json
+!storage/json/.gitkeep
+.phpunit.result.cache

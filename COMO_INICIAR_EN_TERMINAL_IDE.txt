@@ -1,0 +1,78 @@
+================================================================================
+GUIA RAPIDA: COMO INICIAR EL PROYECTO DESDE LA TERMINAL DE ANTIGRAVITY IDE
+Proyecto: Sistema OIRS + WordPress — DSM Padre Las Casas (ES4 / AWS)
+================================================================================
+
+0. ABRIR EL PROYECTO EN ANTIGRAVITY IDE
+--------------------------------------------------------------------------------
+1. Descomprime el archivo ZIP completo en una carpeta (por ejemplo: oirs-plc-aws).
+2. En Antigravity IDE ve a: File -> Open Folder... (Archivo -> Abrir carpeta...)
+   y selecciona la carpeta "oirs-plc-aws".
+3. Abre la terminal integrada del IDE desde el menu Terminal -> New Terminal
+   (atajo habitual: Ctrl + ñ o Ctrl + `).
+
+
+================================================================================
+FORMA 1: UN SOLO COMANDO (INICIA MARIADB + WORDPRESS :8081 + APP OIRS :8080)
+================================================================================
+Ejecuta esto en la terminal del IDE (usa -ExecutionPolicy Bypass para evitar
+bloqueos de politicas de PowerShell en Windows):
+
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\INICIAR_PRUEBA_COMPLETA_WP.ps1
+
+Que hace automaticamente:
+- Verifica que MariaDB este corriendo en 127.0.0.1:3306.
+- Configura dsm-oirs-app\.env en modo mysql apuntando a wordpress_plc.
+- Ejecuta php database/seed.php (sincroniza 9 usuarios, roles y permisos).
+- Inicia WordPress en http://127.0.0.1:8081 y App OIRS en http://127.0.0.1:8080.
+- Abre las pestanas en tu navegador automaticamente.
+
+(Si quieres iniciar SOLO la App OIRS en modo SQLite sin WordPress ni MariaDB):
+
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\INICIAR_OIRS_RAPIDO.ps1
+
+Para detener todo: presiona Ctrl + C en la misma terminal.
+
+
+================================================================================
+FORMA 2: MANUAL PASO A PASO EN 2 TERMINALES DEL IDE
+================================================================================
+Si prefieres ver los logs de cada servidor por separado:
+
+--- Terminal 1 (App OIRS en puerto 8080) ---
+(Verifica que en dsm-oirs-app\.env tengas DB_DRIVER=mysql y DB_NAME=wordpress_plc
+ si quieres conectarla junto con WordPress)
+
+  cd dsm-oirs-app
+  php database/seed.php
+  php -S 127.0.0.1:8080 -t public public/index.php
+
+--- Terminal 2 (boton '+' en la terminal del IDE — WordPress en puerto 8081) ---
+
+  cd wordpress
+  php -S 127.0.0.1:8081
+
+Para detener cada servidor: presiona Ctrl + C en cada terminal.
+
+
+================================================================================
+URLs Y CREDENCIALES PARA PROBAR EN EL NAVEGADOR
+================================================================================
+- Portal WordPress + OIRS embebido:  http://127.0.0.1:8081/
+- Admin WordPress (Editar TODO):     http://127.0.0.1:8081/wp-admin/
+  -> Menu izquierdo: "OIRS Salud PLC" (8 pestanas de administracion total)
+- App OIRS Autonoma:                 http://127.0.0.1:8080/
+- Healthcheck API + BD:              http://127.0.0.1:8080/api/health
+
+Cuenta Administrador General (sirve en WordPress y en App OIRS):
+  Usuario: admin.dsm
+  Clave:   DemoAdmin2026!
+
+
+================================================================================
+PRUEBAS UNITARIAS Y AUDITORIA (OPCIONAL EN TERMINAL)
+================================================================================
+  cd dsm-oirs-app
+  php vendor/bin/phpunit --testdox
+  php tests/audit_db_json.php
+================================================================================
