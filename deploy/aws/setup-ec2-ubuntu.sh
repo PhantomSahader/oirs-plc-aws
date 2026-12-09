@@ -61,12 +61,16 @@ WP_S2="$(openssl rand -hex 16)"
 WP_S3="$(openssl rand -hex 16)"
 WP_S4="$(openssl rand -hex 16)"
 
+curl -fsSL https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -o "${TARGET_DIR}/dsm-oirs-app/rds-global-bundle.pem" || true
+
 cat > "${TARGET_DIR}/dsm-oirs-app/.env" <<EOF
 APP_ENV=production
 APP_TIMEZONE=America/Santiago
 APP_BASE_PATH=/oirs
 APP_ALLOWED_FRAME_ANCESTORS='self'
 DB_DRIVER=mysql
+DB_SSL=true
+DB_SSL_CA=rds-global-bundle.pem
 DB_HOST=${RDS_HOST}
 DB_PORT=${RDS_PORT}
 DB_NAME=${RDS_DB}

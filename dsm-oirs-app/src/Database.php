@@ -62,12 +62,30 @@ class Database
             $pass = getenv('DB_PASS') ?: '';
 
             $dsn = "mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4";
-            $pdo = new PDO($dsn, $user, $pass, [
+            $options = [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => false,
                 PDO::ATTR_TIMEOUT => 3,
-            ]);
+            ];
+            $sslEnabled = strtolower((string) (getenv('DB_SSL') ?: '')) === 'true'
+                || str_contains($host, '.rds.amazonaws.com');
+            if ($sslEnabled && defined('PDO::MYSQL_ATTR_SSL_CA')) {
+                $caBundle = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'rds-global-bundle.pem';
+                $caEnv = trim((string) (getenv('DB_SSL_CA') ?: ''));
+                $caEnvResolved = $caEnv !== '' ? self::resolveAppPath($caEnv) : '';
+                if ($caEnvResolved !== '' && is_file($caEnvResolved)) {
+                    $options[PDO::MYSQL_ATTR_SSL_CA] = $caEnvResolved;
+                } elseif (is_file($caBundle)) {
+                    $options[PDO::MYSQL_ATTR_SSL_CA] = $caBundle;
+                } else {
+                    $options[PDO::MYSQL_ATTR_SSL_CA] = '/etc/ssl/certs/ca-certificates.crt';
+                    if (defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT')) {
+                        $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
+                    }
+                }
+            }
+            $pdo = new PDO($dsn, $user, $pass, $options);
             return $pdo;
         }
 

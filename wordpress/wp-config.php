@@ -37,6 +37,16 @@ define( 'DB_HOST',     $dbHostWithPort );
 define( 'DB_CHARSET',  'utf8mb4' );
 define( 'DB_COLLATE',  '' );
 
+// Habilita cifrado TLS automático hacia Amazon RDS cuando require_secure_transport=ON
+$dbSsl = strtolower($dsmEnv('DB_SSL', 'false')) === 'true' || str_contains($dbHost, '.rds.amazonaws.com');
+if ( $dbSsl && ! defined( 'MYSQL_CLIENT_FLAGS' ) && defined( 'MYSQLI_CLIENT_SSL' ) ) {
+    $sslFlags = MYSQLI_CLIENT_SSL;
+    if ( defined( 'MYSQLI_CLIENT_SSL_DONT_VERIFY_SERVER_CERT' ) ) {
+        $sslFlags |= MYSQLI_CLIENT_SSL_DONT_VERIFY_SERVER_CERT;
+    }
+    define( 'MYSQL_CLIENT_FLAGS', $sslFlags );
+}
+
 // Ruta compartida hacia el núcleo OIRS (para bitácora SHA-256 y configuración del portal)
 if ( ! defined( 'DSM_OIRS_APP_DIR' ) ) {
     define( 'DSM_OIRS_APP_DIR', $dsmEnv('DSM_OIRS_APP_DIR', $dsmAppRoot) );
