@@ -67,6 +67,7 @@ function runSeed(?PDO $pdo = null): void
         ['diego.conunhuenu', 'DemoConun2026!', 'diego.neculman@dsmplc.cl', 'Diego Neculmán (OIRS CESFAM Conunhuenu)', 'LOCAL_OIRS', 'CESFAM Conunhuenu'],
         ['sofia.sar', 'DemoSar2026!', 'sofia.paine@dsmplc.cl', 'Sofía Paine (OIRS SAR Padre Las Casas)', 'LOCAL_OIRS', 'SAR Padre Las Casas'],
         ['mateo.sanramon', 'DemoRural2026!', 'mateo.catril@dsmplc.cl', 'Mateo Catril (OIRS Posta Rural San Ramón)', 'LOCAL_OIRS', 'Posta Rural San Ramón'],
+        ['prensa.dsm', 'DemoPrensa2026!', 'prensa@dsmplc.cl', 'Comunicaciones DSM (Editor Noticias WordPress)', 'WP_EDITOR', 'CESFAM Padre Las Casas'],
     ];
 
     $stmtUser = $driver === 'mysql'
@@ -92,6 +93,7 @@ function runSeed(?PDO $pdo = null): void
         'COMUNAL_OIRS' => ['comunal_oirs', 7],
         'DIRECCION' => ['direccion_cesfam', 2],
         'LOCAL_OIRS' => ['local_oirs', 5],
+        'WP_EDITOR' => ['editor', 7],
     ];
 
     $pdo->exec('DELETE FROM wp_roles_asignacion WHERE id_usuario NOT IN (SELECT ID FROM wp_users)');

@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS wp_users (
 CREATE TABLE IF NOT EXISTS wp_roles_asignacion (
     id_asignacion      INT(11) AUTO_INCREMENT PRIMARY KEY,
     id_usuario         BIGINT(20) UNSIGNED NOT NULL,
-    rol_sistema        ENUM('ADMIN','COMUNAL_OIRS','LOCAL_OIRS','DIRECCION') NOT NULL,
+    rol_sistema        ENUM('ADMIN','COMUNAL_OIRS','LOCAL_OIRS','DIRECCION','WP_EDITOR') NOT NULL,
     id_establecimiento INT(11) NOT NULL,
     fecha_asignacion   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uk_usuario_centro (id_usuario, id_establecimiento),

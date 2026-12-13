@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS wp_users (
 CREATE TABLE IF NOT EXISTS wp_roles_asignacion (
     id_asignacion      INTEGER PRIMARY KEY AUTOINCREMENT,
     id_usuario         INTEGER NOT NULL,
-    rol_sistema        TEXT NOT NULL CHECK (rol_sistema IN ('ADMIN', 'COMUNAL_OIRS', 'LOCAL_OIRS', 'DIRECCION')),
+    rol_sistema        TEXT NOT NULL CHECK (rol_sistema IN ('ADMIN', 'COMUNAL_OIRS', 'LOCAL_OIRS', 'DIRECCION', 'WP_EDITOR')),
     id_establecimiento INTEGER NOT NULL,
     fecha_asignacion   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (id_usuario, id_establecimiento),

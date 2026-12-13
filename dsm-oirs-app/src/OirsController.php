@@ -101,6 +101,10 @@ class OirsController
                     $this->jsonStore->registrarAuditoria(0, 'ANONIMO', 'LOGIN_FALLIDO', null, ['usuario' => $username, 'status' => $res['status']]);
                     return ['status' => $res['status'], 'data' => ['error' => $res['error']]];
                 }
+                if (($res['user']['rol_sistema'] ?? '') === 'WP_EDITOR') {
+                    $this->jsonStore->registrarAuditoria((int) $res['user']['ID'], 'WP_EDITOR', 'ACCESO_DENEGADO_403', null, ['usuario' => $username, 'ruta' => $path]);
+                    return ['status' => 403, 'data' => ['error' => 'Su perfil (Editor de Noticias WordPress) administra únicamente Entradas y Páginas en /wp-admin y no tiene acceso a expedientes OIRS (Ley N.° 19.628).']];
+                }
                 if (session_status() === PHP_SESSION_ACTIVE) {
                     session_regenerate_id(true);
                 }
@@ -1239,7 +1243,7 @@ class OirsController
         $rol = strtoupper(self::sanitizeText($body['rol_sistema'] ?? 'LOCAL_OIRS', 20));
         $centroId = (int) ($body['id_establecimiento'] ?? 1);
 
-        $validRoles = ['ADMIN', 'COMUNAL_OIRS', 'LOCAL_OIRS', 'DIRECCION'];
+        $validRoles = ['ADMIN', 'COMUNAL_OIRS', 'LOCAL_OIRS', 'DIRECCION', 'WP_EDITOR'];
         if ($login === '' || $nombre === '' || strlen($pass) < 8 || !filter_var($email, FILTER_VALIDATE_EMAIL) || !in_array($rol, $validRoles, true)) {
             return ['status' => 400, 'data' => ['error' => 'Complete usuario, nombre, correo válido, rol válido y contraseña (mínimo 8 caracteres).']];
         }
@@ -1290,7 +1294,7 @@ class OirsController
         $centroId = (int) ($body['id_establecimiento'] ?? 0);
         $activo = isset($body['activo']) ? ((int) $body['activo'] ? 1 : 0) : 1;
 
-        $validRoles = ['ADMIN', 'COMUNAL_OIRS', 'LOCAL_OIRS', 'DIRECCION'];
+        $validRoles = ['ADMIN', 'COMUNAL_OIRS', 'LOCAL_OIRS', 'DIRECCION', 'WP_EDITOR'];
         if ($targetId <= 0 || $centroId <= 0 || !in_array($rol, $validRoles, true)) {
             return ['status' => 400, 'data' => ['error' => 'Datos de asignación inválidos.']];
         }

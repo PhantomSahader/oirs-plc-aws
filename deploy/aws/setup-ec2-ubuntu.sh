@@ -135,7 +135,14 @@ wp plugin activate dsm-oirs-plc --path="${TARGET_DIR}/wordpress" --allow-root
 
 PAGE_ID="$(wp post list --post_type=page --name=portal-oirs --field=ID --path="${TARGET_DIR}/wordpress" --allow-root || true)"
 if [[ -z "${PAGE_ID}" ]]; then
-  PAGE_ID="$(wp post create --post_type=page --post_title="Portal OIRS — Salud Padre Las Casas" --post_name="portal-oirs" --post_status=publish --post_content="[dsm_oirs_portal]" --porcelain --path="${TARGET_DIR}/wordpress" --allow-root)"
+  PAGE_ID="$(wp post create --post_type=page --post_title="Portal OIRS — Salud Padre Las Casas" --post_name="portal-oirs" --post_status=publish --post_content="[dsm_oirs_portal]
+
+[dsm_oirs_noticias]" --porcelain --path="${TARGET_DIR}/wordpress" --allow-root)"
+fi
+NEWS_EXIST="$(wp post list --post_type=post --post_status=publish --field=ID --path="${TARGET_DIR}/wordpress" --allow-root || true)"
+if [[ -z "${NEWS_EXIST}" ]]; then
+  PRENSA_ID="$(wp user get prensa.dsm --field=ID --path="${TARGET_DIR}/wordpress" --allow-root 2>/dev/null || echo 1)"
+  wp post create --post_type=post --post_author="${PRENSA_ID}" --post_title="Portal OIRS y Campaña de Atención Primaria 2026" --post_content="La red de salud municipal de Padre Las Casas recuerda a la comunidad que puede ingresar reclamos, consultas y felicitaciones en línea con seguimiento por folio y encuesta 100% anónima." --post_status=publish --path="${TARGET_DIR}/wordpress" --allow-root >/dev/null || true
 fi
 wp option update show_on_front page --path="${TARGET_DIR}/wordpress" --allow-root
 wp option update page_on_front "${PAGE_ID}" --path="${TARGET_DIR}/wordpress" --allow-root

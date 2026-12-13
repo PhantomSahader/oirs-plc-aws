@@ -1,0 +1,135 @@
+================================================================================
+GUÍA FÁCIL PARA JOAQUÍN Y RODRIGO:
+QUÉ TRAE EL ARCHIVO .YAML Y CÓMO SUBIRLO A AWS ACADEMY
+================================================================================
+
+--------------------------------------------------------------------------------
+1. ¿TENGO QUE CREAR YO OTRO .YAML?
+--------------------------------------------------------------------------------
+NO. El archivo YA ESTÁ CREADO y listo en esta carpeta:
+  deploy\aws\cloudformation-oirs-plc.yaml
+
+No necesitas exportarlo desde tu AWS ni generar otro archivo diferente.
+¿Por qué este mismo archivo le sirve a Rodrigo?
+- Porque NO tiene contraseñas, llaves ni datos privados de la cuenta de Joaquín.
+- Solo trae el "plano automático" de la arquitectura y apunta a tu código en
+  GitHub (https://github.com/PhantomSahader/oirs-plc-aws.git).
+- Cuando Rodrigo lo suba en SU cuenta de AWS Academy, AWS le creará un servidor
+  y una base de datos propios con su propia IP nueva (sin tocar el servidor
+  de Joaquín en 184.195.30.217).
+
+Lo único que debes revisar antes de enviárselo:
+- Entra a tu GitHub (https://github.com/PhantomSahader/oirs-plc-aws) y confirma
+  que el repositorio esté en modo PUBLIC (en Settings -> Danger Zone ->
+  Change visibility). Si estuviera privado, la máquina nueva en AWS no podrá
+  descargar el proyecto.
+- (Si algún día cambias el link de GitHub, solo abres cloudformation-oirs-plc.yaml
+  con el Bloc de Notas, buscas donde dice "Default: 'https://github.com/...'"
+  y pegas tu nuevo enlace).
+
+--------------------------------------------------------------------------------
+2. ¿QUÉ TIENE ADENTRO EL ARCHIVO cloudformation-oirs-plc.yaml?
+--------------------------------------------------------------------------------
+Imagina el .yaml como una "receta automática" para que AWS construya todo solo
+sin tener que ir haciendo clics en EC2, RDS ni Nginx por separado:
+
+1) Reglas de seguridad (Firewall / Security Groups):
+   - Regla Web: abre el puerto 80 (para ver la página) y 22 (terminal AWS).
+   - Regla Base de Datos: cierra la base de datos al público y deja abierto el
+     puerto 3306 ÚNICAMENTE para el servidor web.
+
+2) Base de datos privada (Amazon RDS MariaDB):
+   - Crea automáticamente una instancia pequeña MariaDB (db.t3.micro, 20 GB)
+     llamada "dsm_oirs_db", sin acceso público desde internet.
+   - Trae DeletionPolicy: Delete (si eliminas la pila en AWS, se borra limpio
+     sin dejarte cobros pendientes).
+
+3) Dirección IP fija (Elastic IP):
+   - Pide a AWS una IP pública fija para que la URL de Rodrigo no cambie si
+     reinicia el servidor.
+
+4) Servidor web (Amazon EC2 Ubuntu 24.04, t3.small) + Instalación automática:
+   - Al encender, la máquina ejecuta sola un guion (UserData) que:
+       a) Descarga desde GitHub tu carpeta dsm-oirs-app y wordpress.
+       b) Instala Nginx, PHP 8.3, WP-CLI, Composer y cliente MariaDB.
+       c) Crea el archivo .env conectando la app y WordPress al RDS vía TLS.
+       d) Carga las tablas, feriados y cuentas demo (seed.php).
+       e) Activa el plugin "OIRS Salud PLC" (v2.0.0) y deja la página inicial.
+       f) Configura Nginx para que "/" sea WordPress y "/oirs/" sea la App OIRS.
+
+5) Pestaña de enlaces listos (Outputs / Salidas):
+   - Al terminar, muestra directamente las 4 URLs listas para abrir.
+
+--------------------------------------------------------------------------------
+3. QUÉ ARCHIVOS LE ENVÍAS A RODRIGO
+--------------------------------------------------------------------------------
+Envíale por WhatsApp / correo estos dos archivos (desde deploy\aws\):
+  1) cloudformation-oirs-plc.yaml
+  2) Este instructivo (INSTRUCCIONES_CLOUDFORMATION.txt)
+
+--------------------------------------------------------------------------------
+4. INSTRUCTIVO PASO A PASO PARA RODRIGO (SUBIRLO EN AWS ACADEMY)
+--------------------------------------------------------------------------------
+PASO A: Abrir CloudFormation
+1. Entra a tu AWS Academy Learner Lab -> presiona "Start Lab" -> espera el
+   círculo verde -> haz clic en "AWS" para abrir la consola.
+2. Arriba a la derecha verifica que diga "Norte de Virginia (us-east-1)".
+3. En la barra de búsqueda superior de AWS escribe "CloudFormation" y ábrelo.
+
+PASO B: Subir el archivo .yaml
+1. Clic en el botón naranja "Crear pila" (Create stack) ->
+   "Con recursos nuevos (estándar)".
+2. Marca "Elija una plantilla existente" -> "Cargar un archivo de plantilla".
+3. Clic en "Elegir archivo" y selecciona: cloudformation-oirs-plc.yaml
+4. Clic en "Siguiente".
+
+PASO C: Llenar solo lo necesario en el formulario
+1. Nombre de la pila: escribe por ejemplo  oirs-rodrigo
+2. En "Red y Subredes":
+   - VpcId:        elige la única opción de VPC que aparece en la lista.
+   - Ec2SubnetId:  elige UNA subred cualquiera (ej. us-east-1a).
+   - RdsSubnetIds: elige DOS o más subredes que terminen en distinta letra
+                   (ej. una ...a y otra ...b; si eliges solo una, RDS falla).
+   - SSHLocation:  deja 0.0.0.0/0 tal como viene.
+3. En "Servidores EC2 y RDS":
+   - DBPassword: escribe una contraseña nueva para tu base de datos de 8 a 32
+                 caracteres usando SOLO letras y números (y si quieres . _ -).
+                 NO uses @, /, comillas, $ ni espacios.
+   - Todo lo demás (t3.small, db.t3.micro, dsm_oirs_db, admin, KeyName vacío):
+     déjalo tal como viene.
+4. En "Código Fuente y WordPress":
+   - Déjalo tal como viene (el usuario admin de WordPress será admin.dsm
+     y la clave inicial DemoAdmin2026!).
+5. Clic en "Siguiente" -> abajo "Siguiente" -> abajo "Enviar" (Submit).
+
+PASO D: Esperar ~10 minutos en total y abrir las páginas
+1. CloudFormation demora ~5 a 7 minutos creando el servidor y la base de datos.
+   Cuando diga CREATE_COMPLETE en verde, entra a la pestaña "Salidas" (Outputs):
+   ahí verás tus 4 links con tu nueva IP.
+2. IMPORTANTE: espera 3 a 5 minutos MÁS después de ver CREATE_COMPLETE (porque
+   Ubuntu sigue instalando WordPress y paquetes por dentro).
+3. Luego abre los links en tu navegador escribiendo SIEMPRE http:// (sin la s
+   de https):
+   - http://<TU_IP>/oirs/api/health  (debe mostrar "status":"ok"...)
+   - http://<TU_IP>/oirs/            (Portal y App OIRS)
+   - http://<TU_IP>/                 (Portal WordPress)
+   - http://<TU_IP>/wp-admin         (admin.dsm / DemoAdmin2026!)
+
+   (Opcional: si quieres mirar el avance de instalación por dentro de Ubuntu,
+    ve a EC2 -> selecciona tu instancia -> Conectar -> EC2 Instance Connect y
+    escribe:  tail -f /var/log/oirs-cloudinit.log )
+
+PASO E: Apagar o borrar cuando termines de probar (para no gastar créditos)
+- Si quieres seguir probando otro día: ve a EC2 -> tu instancia -> Estado de
+  la instancia -> "Detener instancia".
+- Si solo probaste y ya quieres borrar todo para no gastar nada más: ve a
+  CloudFormation -> marca "oirs-rodrigo" -> clic en "Eliminar" (Delete).
+  Con ese solo clic se borra la EC2, el RDS, la IP Elástica y las reglas.
+
+NOTA POR SI DA ERROR DE PERMISO "ssm:GetParameters" AL LANZAR LA PILA:
+- Algunas cuentas de estudiante restringen leer el ID automático de Ubuntu.
+- Si pasa eso: entra a EC2 -> Lanzar instancia -> copia el código "ami-..."
+  de Ubuntu Server 24.04 LTS; abre cloudformation-oirs-plc.yaml con el Bloc
+  de Notas, en LatestUbuntuAmiId cambia la línea Type por "Type: String" y en
+  Default pega ese "ami-...", guarda y vuelve a subirlo en CloudFormation.
+================================================================================

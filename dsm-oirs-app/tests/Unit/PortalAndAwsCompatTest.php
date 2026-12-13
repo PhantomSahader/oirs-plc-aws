@@ -241,4 +241,43 @@ class PortalAndAwsCompatTest extends TestCase
         ], [], 'csrf-sec-test');
         $this->assertSame(400, $userBad['status']);
     }
+
+    public function testSeparaRolEditorNoticiasDeExpedientesOirsPorPrivacidad(): void
+    {
+        $store = new JsonStoreService($this->tempJsonDir);
+        $ctrl = new OirsController($this->pdo, $store);
+        $_SESSION['dsm_csrf_token'] = 'csrf-editor-test';
+
+        // 1. Admin puede registrar al Editor de Noticias WordPress (WP_EDITOR)
+        $_SESSION['dsm_user'] = ['ID' => 1, 'user_login' => 'admin.dsm', 'rol_sistema' => 'ADMIN', 'id_establecimiento' => 1];
+        $crearEditor = $ctrl->handleRequest('POST', '/api/admin/usuarios', [
+            'user_login' => 'prensa.dsm',
+            'user_email' => 'prensa@dsmplc.cl',
+            'display_name' => 'Comunicaciones DSM (Editor Noticias)',
+            'password' => 'DemoPrensa2026!',
+            'rol_sistema' => 'WP_EDITOR',
+            'id_establecimiento' => 1,
+        ], [], 'csrf-editor-test');
+        $this->assertSame(201, $crearEditor['status']);
+
+        // 2. WP_EDITOR NO puede iniciar sesión en la Intranet OIRS ni consultar bandeja/reportes/auditoría (HTTP 403)
+        unset($_SESSION['dsm_user']);
+        $loginEditor = $ctrl->handleRequest('POST', '/api/auth/login', [
+            'username' => 'prensa.dsm',
+            'password' => 'DemoPrensa2026!',
+        ], [], null);
+        $this->assertSame(403, $loginEditor['status']);
+        $this->assertArrayNotHasKey('dsm_user', $_SESSION);
+
+        $editorSession = ['ID' => $crearEditor['data']['id'], 'user_login' => 'prensa.dsm', 'rol_sistema' => 'WP_EDITOR', 'id_establecimiento' => 1];
+        $this->assertFalse(\DsmOirs\RbacService::puedeVerBandeja($editorSession));
+        $this->assertFalse(\DsmOirs\RbacService::puedeDigitalizarMeson($editorSession));
+        $this->assertFalse(\DsmOirs\RbacService::puedeVerReporteComunal($editorSession));
+        $this->assertFalse(\DsmOirs\RbacService::puedeVerAuditoria($editorSession));
+        $this->assertFalse(\DsmOirs\RbacService::esAdmin($editorSession));
+
+        $_SESSION['dsm_user'] = $editorSession;
+        $bandeja = $ctrl->handleRequest('GET', '/api/oirs/bandeja', [], [], null);
+        $this->assertSame(403, $bandeja['status']);
+    }
 }

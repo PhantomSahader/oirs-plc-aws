@@ -122,6 +122,7 @@ class Database
         if ($driver === 'mysql') {
             self::execSqlStatements($pdo, $sql);
             self::ensureMysqlWpUsersColumns($pdo);
+            self::ensureMysqlRoleEnum($pdo);
 
             // En MariaDB crear además la función SQL fn_dias_habiles del Informe 2 (Sección 6.3).
             // En Amazon RDS sin log_bin_trust_function_creators=1 se registra advertencia sin abortar el arranque.
@@ -182,6 +183,17 @@ class Database
             if (!in_array($col, $cols, true)) {
                 $pdo->exec($alterSql);
             }
+        }
+    }
+
+    private static function ensureMysqlRoleEnum(PDO $pdo): void
+    {
+        $row = $pdo->query("SHOW COLUMNS FROM wp_roles_asignacion LIKE 'rol_sistema'")->fetch();
+        $type = strtoupper((string) ($row['Type'] ?? ''));
+        if ($type !== '' && !str_contains($type, 'WP_EDITOR')) {
+            $pdo->exec(
+                "ALTER TABLE wp_roles_asignacion MODIFY COLUMN rol_sistema ENUM('ADMIN','COMUNAL_OIRS','LOCAL_OIRS','DIRECCION','WP_EDITOR') NOT NULL"
+            );
         }
     }
 }

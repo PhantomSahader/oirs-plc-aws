@@ -8,11 +8,15 @@ if (!defined('ABSPATH')) {
 
 function dsm_oirs_require_wp_staff(string $tab = 'bandeja'): array
 {
-    if (!is_user_logged_in()) {
-        wp_die('Acceso denegado.');
+    if (!is_user_logged_in() || (!current_user_can('dsm_acceder_panel') && !current_user_can('manage_options'))) {
+        wp_die('Acceso denegado: su perfil no opera expedientes OIRS.');
     }
     check_admin_referer('dsm_oirs_wp_action');
-    return dsm_oirs_get_wp_staff_context();
+    $ctx = dsm_oirs_get_wp_staff_context();
+    if ($ctx['rol_sistema'] === 'WP_EDITOR') {
+        wp_die('Acceso denegado: el perfil Editor de Noticias WordPress no tiene acceso a expedientes OIRS (Ley N.° 19.628).');
+    }
+    return $ctx;
 }
 
 add_action('admin_post_dsm_oirs_meson', static function (): void {
@@ -346,6 +350,7 @@ add_action('admin_post_dsm_oirs_crear_usuario', static function (): void {
         'COMUNAL_OIRS' => 'comunal_oirs',
         'DIRECCION' => 'direccion_cesfam',
         'LOCAL_OIRS' => 'local_oirs',
+        'WP_EDITOR' => 'editor',
     ];
     if ($login === '' || $nombre === '' || !is_email($email) || strlen($pass) < 8 || !isset($wpMapa[$rol])) {
         dsm_oirs_wp_redirect_tab('usuarios', '', 'Complete usuario, nombre, correo válido, rol y contraseña (mín. 8 caracteres).');
@@ -390,6 +395,7 @@ add_action('admin_post_dsm_oirs_actualizar_usuario', static function (): void {
         'COMUNAL_OIRS' => 'comunal_oirs',
         'DIRECCION' => 'direccion_cesfam',
         'LOCAL_OIRS' => 'local_oirs',
+        'WP_EDITOR' => 'editor',
     ];
     if ($uid <= 0 || !isset($wpMapa[$rol])) {
         dsm_oirs_wp_redirect_tab('usuarios', '', 'Datos de usuario inválidos.');

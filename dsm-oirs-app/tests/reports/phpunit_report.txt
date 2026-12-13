@@ -2,10 +2,11 @@
 PHPUnit 11.5.58 by Sebastian Bergmann and contributors.
 
 Runtime:       PHP 8.4.28
+Configuration: C:\Users\joaqu\.gemini\antigravity\scratch\oirs-plc-aws\dsm-oirs-app\phpunit.xml
 
-....................                                              20 / 20 (100%)
+.....................                                             21 / 21 (100%)
 
-Time: 00:04.867, Memory: 8.00 MB
+Time: 00:08.554, Memory: 10.00 MB
 
 Database Integrity (DsmOirs\Tests\Unit\DatabaseIntegrity)
  ✔ Rechaza insercion con campo obligatorio null
@@ -28,6 +29,7 @@ Portal And Aws Compat (DsmOirs\Tests\Unit\PortalAndAwsCompat)
  ✔ Normaliza clave centro con tildes en reporte comunal
  ✔ Produccion exige jwt secret y bloquea fecha simulada
  ✔ Consulta publica enmascara pii y valida centros y feriados
+ ✔ Separa rol editor noticias de expedientes oirs por privacidad
 
 Security Services (DsmOirs\Tests\Unit\SecurityServices)
  ✔ Hashing bcrypt coste 12 y bloqueo fuerza bruta al quinto intento
@@ -35,4 +37,4 @@ Security Services (DsmOirs\Tests\Unit\SecurityServices)
  ✔ Jwt efimero disociado impide reutilizacion y no guarda datos nominales
  ✔ Bitacora auditoria encadenada detecta integridad
 
-OK (20 tests, 93 assertions)
+OK (21 tests, 102 assertions)

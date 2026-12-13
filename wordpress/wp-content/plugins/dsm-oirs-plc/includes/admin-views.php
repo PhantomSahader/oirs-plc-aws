@@ -8,8 +8,14 @@ if (!defined('ABSPATH')) {
 
 function dsm_oirs_render_admin_page(): void
 {
+    if (!current_user_can('dsm_acceder_panel') && !current_user_can('manage_options')) {
+        wp_die('Su perfil (Editor de Noticias WordPress) administra únicamente Entradas y Páginas, sin acceso a expedientes OIRS (Ley N.° 19.628).');
+    }
     $ctx = dsm_oirs_get_wp_staff_context();
     $rol = $ctx['rol_sistema'];
+    if ($rol === 'WP_EDITOR') {
+        wp_die('Su perfil (Editor de Noticias WordPress) administra únicamente Entradas y Páginas, sin acceso a expedientes OIRS (Ley N.° 19.628).');
+    }
     $esAdmin = ($rol === 'ADMIN');
     $esComunal = in_array($rol, ['ADMIN', 'COMUNAL_OIRS'], true);
     $esSoloLectura = ($rol === 'DIRECCION');
@@ -461,10 +467,14 @@ function dsm_oirs_render_tab_usuarios(): void
          ORDER BY u.ID ASC",
         ARRAY_A
     );
-    $roles = ['ADMIN', 'COMUNAL_OIRS', 'LOCAL_OIRS', 'DIRECCION'];
+    $roles = ['ADMIN', 'COMUNAL_OIRS', 'LOCAL_OIRS', 'DIRECCION', 'WP_EDITOR'];
     $actionUrl = esc_url(admin_url('admin-post.php'));
     ?>
     <h2>Gestión de Funcionarios, Roles RBAC y Contraseñas</h2>
+    <p class="description" style="margin-bottom:12px;">
+        <strong>LOCAL_OIRS:</strong> solo responde/deriva casos de su CESFAM (sin editar noticias) &bull;
+        <strong>WP_EDITOR:</strong> solo publica noticias y páginas en WordPress (sin acceso a casos OIRS ni RUTs por Ley 19.628).
+    </p>
     <?php foreach ($users as $u): $fid = 'dsm-user-form-' . (int) $u['ID']; ?>
         <form id="<?php echo esc_attr($fid); ?>" method="post" action="<?php echo $actionUrl; ?>">
             <input type="hidden" name="action" value="dsm_oirs_actualizar_usuario">
@@ -548,7 +558,7 @@ function dsm_oirs_render_tab_portal(): void
     </form>
     <div style="background:#f8fafc;border:1px solid #cbd5e1;padding:12px 16px;margin-top:16px;">
         <strong>Shortcodes disponibles para páginas de WordPress:</strong>
-        <code>[dsm_oirs_portal]</code> • <code>[dsm_oirs_formulario]</code> • <code>[dsm_oirs_encuesta]</code> • <code>[dsm_oirs_seguimiento]</code> • <code>[dsm_oirs_intranet]</code>
+        <code>[dsm_oirs_portal]</code> • <code>[dsm_oirs_noticias]</code> • <code>[dsm_oirs_formulario]</code> • <code>[dsm_oirs_encuesta]</code> • <code>[dsm_oirs_seguimiento]</code> • <code>[dsm_oirs_intranet]</code>
     </div>
     <?php
 }

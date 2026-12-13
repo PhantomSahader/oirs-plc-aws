@@ -833,7 +833,7 @@
           <!-- Matriz clara de qué puede ver cada rol -->
           <div class="bg-white border border-slate-200 rounded-2xl p-5 plc-card-shadow space-y-3">
             <h3 class="text-sm font-extrabold uppercase text-[#0063B9]">Matriz de Permisos por Rol (RBAC)</h3>
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-3 text-xs">
               <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200">
                 <strong class="block text-indigo-900">ADMIN (Administrador General)</strong>
                 <p class="text-slate-600 mt-1">Configura cantidades globales, crea/edita usuarios, asigna roles y CESFAMs, ve todos los centros, reportes y logs.</p>
@@ -844,11 +844,15 @@
               </div>
               <div class="p-3.5 rounded-xl bg-sky-50/60 border border-sky-200">
                 <strong class="block text-[#09579C]">LOCAL_OIRS (Encargado CESFAM)</strong>
-                <p class="text-slate-600 mt-1">Ve y gestiona exclusivamente los casos de su establecimiento asignado + ingreso de papel en mesón.</p>
+                <p class="text-slate-600 mt-1">Ve, responde y cierra exclusivamente casos de su establecimiento asignado (+ mesón), sin editar noticias.</p>
               </div>
               <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
                 <strong class="block text-slate-800">DIRECCION (Solo Consulta)</strong>
                 <p class="text-slate-600 mt-1">Supervisa la bandeja de su establecimiento en modo solo lectura (sin derivar ni cerrar).</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                <strong class="block text-emerald-900">WP_EDITOR (Editor Noticias WP)</strong>
+                <p class="text-slate-600 mt-1">Publica noticias y páginas en WordPress (<code>/wp-admin</code>); bloqueado en Intranet OIRS por Ley 19.628.</p>
               </div>
             </div>
           </div>
@@ -926,6 +930,7 @@
                   <option value="COMUNAL_OIRS">COMUNAL_OIRS (Dirección Comunal)</option>
                   <option value="DIRECCION">DIRECCION (Solo Lectura)</option>
                   <option value="ADMIN">ADMIN (Administrador General)</option>
+                  <option value="WP_EDITOR">WP_EDITOR (Editor Noticias WordPress)</option>
                 </select>
                 <select id="new_u_centro" class="p-2.5 border rounded-lg bg-white"></select>
               </div>
@@ -2384,7 +2389,7 @@
       const res = await apiFetch('/api/admin/usuarios');
       if (!res.ok) return;
       const data = await res.json();
-      const roles = ['ADMIN', 'COMUNAL_OIRS', 'LOCAL_OIRS', 'DIRECCION'];
+      const roles = ['ADMIN', 'COMUNAL_OIRS', 'LOCAL_OIRS', 'DIRECCION', 'WP_EDITOR'];
       document.getElementById('tbodyAdminUsuarios').innerHTML = (data.usuarios || []).map(u => `
         <tr class="hover:bg-slate-50">
           <td class="p-3 font-mono font-bold text-[#09579C]">${escHtml(u.user_login)}</td>

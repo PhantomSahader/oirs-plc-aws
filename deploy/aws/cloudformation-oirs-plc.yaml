@@ -1,0 +1,383 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Despliegue automatizado OIRS + Encuestas Anonimas + WordPress (DSM Padre Las Casas)
+  sobre 1 Amazon EC2 (Ubuntu 24.04 LTS + Nginx + PHP-FPM) + 1 Amazon RDS MariaDB privado (TLS)
+  + Elastic IP + Security Groups aislados. Compatible con AWS Academy Learner Lab (sin roles IAM).
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: '1. Red y Subredes (selecciona tu VPC por defecto)'
+        Parameters:
+          - VpcId
+          - Ec2SubnetId
+          - RdsSubnetIds
+          - SSHLocation
+      - Label:
+          default: '2. Servidores EC2 y Base de Datos RDS MariaDB'
+        Parameters:
+          - LatestUbuntuAmiId
+          - Ec2InstanceType
+          - KeyName
+          - RdsInstanceClass
+          - DBName
+          - DBUser
+          - DBPassword
+      - Label:
+          default: '3. Codigo Fuente (GitHub) y WordPress'
+        Parameters:
+          - RepoUrl
+          - RepoBranch
+          - WpAdminUser
+          - WpAdminPass
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: Selecciona la VPC por defecto de tu cuenta AWS.
+
+  Ec2SubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Selecciona una subred publica de la VPC para alojar el servidor EC2.
+
+  RdsSubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Selecciona al menos 2 subredes de distinta Zona de Disponibilidad (ej. us-east-1a y us-east-1b) para RDS.
+
+  SSHLocation:
+    Type: String
+    Default: '0.0.0.0/0'
+    AllowedPattern: '^(\d{1,3}\.){3}\d{1,3}/\d{1,2}$'
+    ConstraintDescription: Debe ser un CIDR valido (ej. 0.0.0.0/0 o tu IP/32).
+    Description: Rango IP permitido para SSH (puerto 22). Deja 0.0.0.0/0 para poder usar EC2 Instance Connect desde el navegador.
+
+  LatestUbuntuAmiId:
+    Type: 'AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>'
+    Default: '/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id'
+    Description: AMI oficial de Ubuntu Server 24.04 LTS resuelta automaticamente via AWS SSM.
+
+  Ec2InstanceType:
+    Type: String
+    Default: t3.small
+    AllowedValues:
+      - t3.small
+      - t3.micro
+    Description: Tipo de instancia EC2 (t3.small recomendado para WordPress + Composer + Nginx).
+
+  KeyName:
+    Type: String
+    Default: ''
+    Description: Opcional. Nombre de tu par de llaves SSH (ej. vockey en AWS Academy) o deja vacio para entrar solo por EC2 Instance Connect.
+
+  RdsInstanceClass:
+    Type: String
+    Default: db.t3.micro
+    AllowedValues:
+      - db.t3.micro
+      - db.t4g.micro
+    Description: Tipo de instancia para Amazon RDS MariaDB.
+
+  DBName:
+    Type: String
+    Default: dsm_oirs_db
+    AllowedPattern: '^[a-zA-Z][a-zA-Z0-9_]{2,31}$'
+    Description: Nombre de la base de datos inicial compartida por WordPress y la App OIRS.
+
+  DBUser:
+    Type: String
+    Default: admin
+    AllowedPattern: '^[a-zA-Z][a-zA-Z0-9_]{2,15}$'
+    Description: Usuario maestro para Amazon RDS MariaDB.
+
+  DBPassword:
+    Type: String
+    NoEcho: true
+    AllowedPattern: '^[A-Za-z0-9._-]{8,32}$'
+    ConstraintDescription: Usa entre 8 y 32 caracteres (solo letras, numeros, punto, guion o guion bajo).
+    Description: Contrasena maestra para Amazon RDS MariaDB (8 a 32 caracteres alfanumericos y . _ -).
+
+  RepoUrl:
+    Type: String
+    Default: 'https://github.com/PhantomSahader/oirs-plc-aws.git'
+    Description: URL HTTPS del repositorio publico en GitHub con el proyecto OIRS + WordPress.
+
+  RepoBranch:
+    Type: String
+    Default: main
+    Description: Rama de GitHub a desplegar.
+
+  WpAdminUser:
+    Type: String
+    Default: admin.dsm
+    Description: Usuario administrador de WordPress y de la Intranet OIRS.
+
+  WpAdminPass:
+    Type: String
+    NoEcho: true
+    Default: DemoAdmin2026!
+    AllowedPattern: '^[A-Za-z0-9._!-]{8,32}$'
+    ConstraintDescription: Usa entre 8 y 32 caracteres (letras, numeros, . _ ! -).
+    Description: Contrasena inicial para wp-admin (por defecto DemoAdmin2026!).
+
+Conditions:
+  HasKeyName: !Not
+    - !Equals
+      - !Ref KeyName
+      - ''
+
+Resources:
+  WebSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Reglas web HTTP (80) y SSH (22) para servidor OIRS + WordPress
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: '0.0.0.0/0'
+          Description: Acceso HTTP publico al portal WordPress y App OIRS
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref SSHLocation
+          Description: Acceso SSH / EC2 Instance Connect
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-sg-web'
+
+  RdsSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Acceso privado a MariaDB 3306 exclusivo desde WebSecurityGroup
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 3306
+          ToPort: 3306
+          SourceSecurityGroupId: !Ref WebSecurityGroup
+          Description: Solo permite trafico MariaDB desde el servidor EC2
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-sg-rds'
+
+  RdsSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subredes privadas/VPC para Amazon RDS MariaDB OIRS
+      SubnetIds: !Ref RdsSubnetIds
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-rds-subnets'
+
+  RDSInstance:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      DBInstanceIdentifier: !Sub '${AWS::StackName}-rds'
+      Engine: mariadb
+      DBInstanceClass: !Ref RdsInstanceClass
+      AllocatedStorage: '20'
+      StorageType: gp2
+      DBName: !Ref DBName
+      MasterUsername: !Ref DBUser
+      MasterUserPassword: !Ref DBPassword
+      Port: '3306'
+      PubliclyAccessible: false
+      BackupRetentionPeriod: 0
+      DBSubnetGroupName: !Ref RdsSubnetGroup
+      VPCSecurityGroups:
+        - !Ref RdsSecurityGroup
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-rds'
+
+  WebElasticIP:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-eip'
+
+  WebServerInstance:
+    Type: AWS::EC2::Instance
+    DependsOn:
+      - RDSInstance
+      - WebElasticIP
+    Properties:
+      ImageId: !Ref LatestUbuntuAmiId
+      InstanceType: !Ref Ec2InstanceType
+      KeyName: !If
+        - HasKeyName
+        - !Ref KeyName
+        - !Ref 'AWS::NoValue'
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: 16
+            VolumeType: gp3
+            DeleteOnTermination: true
+      NetworkInterfaces:
+        - AssociatePublicIpAddress: true
+          DeviceIndex: '0'
+          SubnetId: !Ref Ec2SubnetId
+          GroupSet:
+            - !Ref WebSecurityGroup
+      Tags:
+        - Key: Name
+          Value: !Sub '${AWS::StackName}-web-server'
+      UserData:
+        Fn::Base64: !Sub |
+          #!/usr/bin/env bash
+          set +H
+          set -euo pipefail
+          exec > >(tee /var/log/oirs-cloudinit.log | logger -t user-data -s 2>/dev/console) 2>&1
+
+          sleep 15
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get -o DPkg::Lock::Timeout=120 update -y
+          apt-get -o DPkg::Lock::Timeout=120 install -y git nginx php-fpm php-mysql php-sqlite3 php-mbstring php-xml php-curl php-zip php-intl php-gd mariadb-client unzip curl openssl composer
+
+          if ! command -v wp >/dev/null 2>&1; then
+            curl -fsSL https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o /usr/local/bin/wp
+            chmod +x /usr/local/bin/wp
+          fi
+
+          PHP_SOCK="$(ls /run/php/php*-fpm.sock 2>/dev/null | head -n 1 || true)"
+          if [ -z "$PHP_SOCK" ]; then
+            PHP_VER="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')"
+            systemctl enable --now "php$PHP_VER-fpm"
+            PHP_SOCK="/run/php/php$PHP_VER-fpm.sock"
+          fi
+
+          SRC_DIR="/home/ubuntu/oirs-plc-aws"
+          TARGET_DIR="/var/www/oirs-plc"
+          rm -rf "$SRC_DIR"
+          git clone --depth 1 --branch "${RepoBranch}" "${RepoUrl}" "$SRC_DIR"
+          chown -R ubuntu:ubuntu "$SRC_DIR"
+
+          mkdir -p "$TARGET_DIR"
+          cp -a "$SRC_DIR/dsm-oirs-app" "$TARGET_DIR/"
+          cp -a "$SRC_DIR/wordpress" "$TARGET_DIR/"
+
+          JWT_SECRET="$(openssl rand -hex 24)"
+          WP_K1="$(openssl rand -hex 16)"
+          WP_K2="$(openssl rand -hex 16)"
+          WP_K3="$(openssl rand -hex 16)"
+          WP_K4="$(openssl rand -hex 16)"
+          WP_S1="$(openssl rand -hex 16)"
+          WP_S2="$(openssl rand -hex 16)"
+          WP_S3="$(openssl rand -hex 16)"
+          WP_S4="$(openssl rand -hex 16)"
+
+          curl -fsSL https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -o "$TARGET_DIR/dsm-oirs-app/rds-global-bundle.pem" || true
+
+          cat > "$TARGET_DIR/dsm-oirs-app/.env" <<EOF
+          APP_ENV=production
+          APP_TIMEZONE=America/Santiago
+          APP_BASE_PATH=/oirs
+          APP_ALLOWED_FRAME_ANCESTORS='self'
+          DB_DRIVER=mysql
+          DB_SSL=true
+          DB_SSL_CA=rds-global-bundle.pem
+          DB_HOST=${RDSInstance.Endpoint.Address}
+          DB_PORT=3306
+          DB_NAME=${DBName}
+          DB_USER=${DBUser}
+          DB_PASS=${DBPassword}
+          WP_PUBLIC_URL=http://${WebElasticIP}
+          WP_AUTH_KEY=$WP_K1
+          WP_SECURE_AUTH_KEY=$WP_K2
+          WP_LOGGED_IN_KEY=$WP_K3
+          WP_NONCE_KEY=$WP_K4
+          WP_AUTH_SALT=$WP_S1
+          WP_SECURE_AUTH_SALT=$WP_S2
+          WP_LOGGED_IN_SALT=$WP_S3
+          WP_NONCE_SALT=$WP_S4
+          DSM_JWT_SECRET=$JWT_SECRET
+          DSM_JSON_STORAGE_DIR=storage/json
+          EOF
+          chmod 640 "$TARGET_DIR/dsm-oirs-app/.env"
+
+          export MYSQL_PWD="${DBPassword}"
+          for i in $(seq 1 15); do
+            if mariadb -h "${RDSInstance.Endpoint.Address}" -P 3306 -u "${DBUser}" --ssl -e "SELECT 1;" >/dev/null 2>&1; then
+              break
+            fi
+            sleep 4
+          done
+          mariadb -h "${RDSInstance.Endpoint.Address}" -P 3306 -u "${DBUser}" --ssl \
+            -e "CREATE DATABASE IF NOT EXISTS \`${DBName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+          if [ ! -f "$TARGET_DIR/dsm-oirs-app/vendor/autoload.php" ]; then
+            COMPOSER_ALLOW_SUPERUSER=1 composer install --working-dir="$TARGET_DIR/dsm-oirs-app" --no-interaction --optimize-autoloader
+          fi
+
+          if ! wp core is-installed --path="$TARGET_DIR/wordpress" --allow-root 2>/dev/null; then
+            wp core install \
+              --path="$TARGET_DIR/wordpress" \
+              --url="http://${WebElasticIP}" \
+              --title="Portal de Salud Municipal — Padre Las Casas" \
+              --admin_user="${WpAdminUser}" \
+              --admin_password="${WpAdminPass}" \
+              --admin_email="admin@dsmplc.cl" \
+              --skip-email \
+              --allow-root
+          fi
+
+          php "$TARGET_DIR/dsm-oirs-app/database/seed.php"
+
+          wp plugin activate dsm-oirs-plc --path="$TARGET_DIR/wordpress" --allow-root
+          PAGE_ID="$(wp post list --post_type=page --name=portal-oirs --field=ID --path="$TARGET_DIR/wordpress" --allow-root || true)"
+          if [ -z "$PAGE_ID" ]; then
+            PAGE_ID="$(wp post create --post_type=page --post_title="Portal OIRS — Salud Padre Las Casas" --post_name="portal-oirs" --post_status=publish --post_content="[dsm_oirs_portal]" --porcelain --path="$TARGET_DIR/wordpress" --allow-root)"
+          fi
+          wp option update show_on_front page --path="$TARGET_DIR/wordpress" --allow-root
+          wp option update page_on_front "$PAGE_ID" --path="$TARGET_DIR/wordpress" --allow-root
+          wp option update dsm_oirs_portal_embed_url "/oirs/" --path="$TARGET_DIR/wordpress" --allow-root
+
+          mkdir -p "$TARGET_DIR/dsm-oirs-app/storage/json" "$TARGET_DIR/wordpress/wp-content/uploads"
+          chown -R www-data:www-data "$TARGET_DIR"
+          chmod -R 755 "$TARGET_DIR"
+          chmod 640 "$TARGET_DIR/dsm-oirs-app/.env" "$TARGET_DIR/wordpress/wp-config.php"
+          chmod -R 775 "$TARGET_DIR/dsm-oirs-app/storage" "$TARGET_DIR/wordpress/wp-content/uploads"
+
+          sed "s|__PHP_FPM_SOCK__|$PHP_SOCK|g" "$SRC_DIR/deploy/aws/nginx-oirs-plc.conf" > /etc/nginx/sites-available/oirs-plc
+          ln -sf /etc/nginx/sites-available/oirs-plc /etc/nginx/sites-enabled/oirs-plc
+          rm -f /etc/nginx/sites-enabled/default
+
+          nginx -t
+          systemctl enable --now nginx
+          systemctl restart nginx
+          sleep 2
+          curl -fsS "http://127.0.0.1/oirs/api/health" && echo ""
+          echo "OIRS_CLOUDFORMATION_OK http://${WebElasticIP}/"
+
+  WebElasticIPAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      InstanceId: !Ref WebServerInstance
+      AllocationId: !GetAtt WebElasticIP.AllocationId
+
+Outputs:
+  PortalWordPressURL:
+    Description: Portal WordPress + OIRS embebido
+    Value: !Sub 'http://${WebElasticIP}/'
+  AppOirsDirectURL:
+    Description: Aplicacion OIRS directa e Intranet
+    Value: !Sub 'http://${WebElasticIP}/oirs/'
+  WordPressAdminURL:
+    Description: Panel de administracion WordPress (OIRS Salud PLC)
+    Value: !Sub 'http://${WebElasticIP}/wp-admin'
+  HealthCheckURL:
+    Description: Verificacion de salud API + RDS MariaDB TLS + SHA-256
+    Value: !Sub 'http://${WebElasticIP}/oirs/api/health'
+  RdsEndpoint:
+    Description: Endpoint privado de Amazon RDS MariaDB
+    Value: !GetAtt RDSInstance.Endpoint.Address
+  Ec2InstanceId:
+    Description: ID de la instancia EC2 creada (para detener/iniciar y cuidar creditos)
+    Value: !Ref WebServerInstance

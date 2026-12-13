@@ -309,10 +309,12 @@ function dsm_oirs_get_wp_staff_context(): array
         'comunal_oirs' => 'COMUNAL_OIRS',
         'direccion_cesfam' => 'DIRECCION',
         'local_oirs' => 'LOCAL_OIRS',
+        'editor' => 'WP_EDITOR',
+        'author' => 'WP_EDITOR',
     ];
     $rol = current_user_can('manage_options')
         ? 'ADMIN'
-        : (string) ($row['rol_sistema'] ?? ($mapa[$wpRole] ?? 'LOCAL_OIRS'));
+        : (string) ($row['rol_sistema'] ?? ($mapa[$wpRole] ?? 'WP_EDITOR'));
 
     return [
         'ID' => $uid,
