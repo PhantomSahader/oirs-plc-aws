@@ -53,8 +53,10 @@ sin tener que ir haciendo clics en EC2, RDS ni Nginx por separado:
        a) Descarga desde GitHub tu carpeta dsm-oirs-app y wordpress.
        b) Instala Nginx, PHP 8.3, WP-CLI, Composer y cliente MariaDB.
        c) Crea el archivo .env conectando la app y WordPress al RDS vía TLS.
-       d) Carga las tablas, feriados y cuentas demo (seed.php).
-       e) Activa el plugin "OIRS Salud PLC" (v2.0.0) y deja la página inicial.
+       d) Carga las tablas, feriados y cuentas demo (seed.php, incluyendo
+          prensa.dsm como WP_EDITOR y rodrigo.oirs / carlos.plc como LOCAL_OIRS).
+       e) Activa el plugin "OIRS Salud PLC" (v2.0.0), publica la pagina inicial
+          con [dsm_oirs_portal] + [dsm_oirs_noticias] y una noticia inicial.
        f) Configura Nginx para que "/" sea WordPress y "/oirs/" sea la App OIRS.
 
 5) Pestaña de enlaces listos (Outputs / Salidas):
