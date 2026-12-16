@@ -84,9 +84,10 @@
     }
 
     @media print {
-      header, footer, #topUtilityBar, #toastContainer, #globalStatusBanner { display: none !important; }
+      header, footer, #topUtilityBar, #toastContainer, #globalStatusBanner, #portalAlertBanner { display: none !important; }
     }
   </style>
+  <style id="dynamicPortalTheme"></style>
 </head>
 <body id="bodyRoot" class="min-h-screen flex flex-col antialiased">
 
@@ -186,6 +187,20 @@
     </div>
     <div class="plc-accent-strip"></div>
   </header>
+
+  <!-- Banner Autoadministrable de Aviso / Campaña Institucional -->
+  <div id="portalAlertBanner" class="hidden border-b px-4 py-2.5 text-xs transition">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <span id="portalAlertBadge" class="px-2 py-0.5 rounded-full font-extrabold uppercase text-[10px] tracking-wider">AVISO</span>
+        <div>
+          <strong id="portalAlertTitulo" class="font-bold mr-1.5"></strong>
+          <span id="portalAlertTexto"></span>
+        </div>
+      </div>
+      <button type="button" onclick="document.getElementById('portalAlertBanner').classList.add('hidden')" class="px-2.5 py-1 rounded-lg border border-current/25 hover:bg-black/5 font-semibold text-[11px]">Entendido</button>
+    </div>
+  </div>
 
   <!-- ======================================================== -->
   <!-- CUERPO PRINCIPAL                                         -->
@@ -294,6 +309,29 @@
           <div id="gridCentrosInicio" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
         </div>
       </div>
+
+      <!-- Comunicados / Noticias Autoadministrables del Portal -->
+      <div id="boxComunicadosInicio" class="bg-white py-10 px-4 border-t border-slate-200">
+        <div class="max-w-7xl mx-auto">
+          <div class="mb-6">
+            <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-sky-50 text-[#0063B9]">Información Comunal Autoadministrable</span>
+            <h2 class="text-xl font-extrabold uppercase tracking-wide text-[#0063B9] mt-1.5">Noticias y Comunicados de Salud</h2>
+            <div class="plc-title-line"></div>
+          </div>
+          <div id="gridComunicadosInicio" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+        </div>
+      </div>
+
+      <!-- Preguntas Frecuentes (FAQ) Autoadministrables -->
+      <div id="boxFaqsInicio" class="bg-[#F7F7F7] py-10 px-4 border-t border-slate-200">
+        <div class="max-w-5xl mx-auto">
+          <div class="mb-6">
+            <h2 class="text-xl font-extrabold uppercase tracking-wide text-[#0063B9]">Preguntas Frecuentes Ciudadanas (OIRS)</h2>
+            <div class="plc-title-line"></div>
+          </div>
+          <div id="listaFaqsInicio" class="space-y-3"></div>
+        </div>
+      </div>
     </section>
 
     <!-- ========================================== -->
@@ -309,7 +347,7 @@
             <p class="text-xs text-[#5C6873] mt-2">Completa los 4 pasos sencillos. Los campos marcados con <strong class="text-[#C41E3A]">*</strong> son obligatorios.</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="autocompletarDemoOirs()" class="text-xs font-semibold px-3 py-2 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#09579C] border border-sky-200 transition">
+            <button id="btnDemoOirs" type="button" onclick="autocompletarDemoOirs()" class="text-xs font-semibold px-3 py-2 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#09579C] border border-sky-200 transition">
               ⚡ Cargar ejemplo
             </button>
             <button type="button" onclick="limpiarFormularioOirs()" class="text-xs font-semibold px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition flex items-center gap-1.5">
@@ -325,7 +363,7 @@
               <span class="inline-block bg-[#0063B9] text-white px-2 py-0.5 rounded mr-1">Paso 1</span>
               ¿Qué tipo de mensaje deseas enviar? *
             </span>
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs font-bold">
+            <div id="gridTipologiasOirs" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs font-bold">
               <label class="p-3 rounded-xl border border-slate-200 cursor-pointer hover:border-[#C41E3A] has-[:checked]:border-2 has-[:checked]:border-[#C41E3A] has-[:checked]:bg-red-50/50 transition">
                 <input type="radio" name="oirs_tipo_radio" value="RECLAMO" class="hidden" checked> Reclamo
               </label>
@@ -503,7 +541,7 @@
 
         <div id="searchErrorBox" role="alert" class="hidden p-3 rounded-xl badge-semaforo-rojo text-xs font-semibold"></div>
 
-        <div class="text-xs text-slate-600 bg-[#F7F7F7] p-3.5 rounded-xl border border-slate-200 flex flex-wrap gap-2">
+        <div id="boxEjemplosConsulta" class="text-xs text-slate-600 bg-[#F7F7F7] p-3.5 rounded-xl border border-slate-200 flex flex-wrap gap-2">
           <span class="font-bold w-full text-slate-800">Casos de ejemplo para probar la consulta:</span>
           <button onclick="quickSearch('PLC-OIRS-2026-000101')" class="px-2.5 py-1 rounded-lg badge-semaforo-rojo font-mono font-semibold">PLC-OIRS-2026-000101 (Urgente)</button>
           <button onclick="quickSearch('PLC-OIRS-2026-000102')" class="px-2.5 py-1 rounded-lg badge-semaforo-amarillo font-mono font-semibold">PLC-OIRS-2026-000102 (Pronto)</button>
@@ -581,7 +619,7 @@
           </form>
 
           <!-- Accesos rápidos limpios para demostración (todos los roles y CESFAMs) -->
-          <div class="border-t border-slate-200 pt-4 space-y-2.5">
+          <div id="boxAccesosDemoLogin" class="border-t border-slate-200 pt-4 space-y-2.5">
             <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Acceso rápido para evaluación (por rol y establecimiento)</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button type="button" onclick="fillDemoLogin('admin.dsm','DemoAdmin2026!')" class="p-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-left transition">
@@ -772,6 +810,11 @@
               <h4 class="text-xs font-extrabold uppercase text-slate-700 mb-3">Avance y Satisfacción Anónima por Centro</h4>
               <div id="gridIndicadoresComunal" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"></div>
             </div>
+
+            <div id="boxPromedioDimensiones" class="hidden pt-2 border-t border-slate-200">
+              <h4 class="text-xs font-extrabold uppercase text-slate-700 mb-3">Promedio Comunal por Dimensión de Encuesta</h4>
+              <div id="gridPromedioDimensiones" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></div>
+            </div>
           </div>
         </div>
 
@@ -888,7 +931,8 @@
                 <label class="block font-bold text-slate-700 mb-1">Límite Filas Bandeja</label>
                 <input type="number" id="cfg_filas" min="10" max="500" required class="w-full p-2.5 border rounded-xl">
               </div>
-              <div class="col-span-2 md:col-span-3 flex justify-end">
+              <div class="col-span-2 md:col-span-3 flex flex-wrap justify-between items-center gap-2">
+                <button type="button" onclick="handleResetConfigGlobal()" class="px-4 py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold rounded-xl transition">↺ Restaurar Valores de Fábrica</button>
                 <button type="submit" class="px-5 py-2.5 bg-[#0063B9] hover:bg-[#09579C] text-white font-bold rounded-xl transition">Guardar Configuración Global</button>
               </div>
             </form>
@@ -1004,47 +1048,222 @@
             </form>
           </div>
 
-          <!-- Personalización de Textos y Catálogos del Portal -->
-          <div id="boxPortalConfigAdmin" class="bg-white border border-slate-200 rounded-2xl p-5 plc-card-shadow space-y-4">
-            <div>
-              <h3 class="text-sm font-extrabold uppercase text-[#0063B9]">Personalización del Portal Ciudadano (<code>portal_config.json</code>)</h3>
-              <p class="text-xs text-[#5C6873]">Edita títulos, textos de bienvenida, contacto municipal y áreas de derivación (sincronizado con WordPress).</p>
+          <!-- Personalización Integral y Autoadministración del Portal (portal_config.json) -->
+          <div id="boxPortalConfigAdmin" class="bg-white border border-slate-200 rounded-2xl p-5 plc-card-shadow space-y-5">
+            <div class="flex flex-wrap justify-between items-start gap-3 border-b border-slate-200 pb-3">
+              <div>
+                <span class="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800">Centro Autoadministrable OIRS v2.1</span>
+                <h3 class="text-sm font-extrabold uppercase text-[#0063B9] mt-1">Autoadministración Total del Portal, Encuestas, Plantillas y Avisos (<code>portal_config.json</code>)</h3>
+                <p class="text-xs text-[#5C6873]">Modifica textos, colores, banner de campaña, tipologías OIRS, preguntas de encuesta, plantillas de respuesta, noticias, FAQ y horarios sin tocar código fuente.</p>
+              </div>
+              <div class="flex flex-wrap gap-2 text-xs">
+                <button type="button" onclick="exportarPortalConfigJson()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-700">⬇ Exportar JSON</button>
+                <label class="px-3 py-2 rounded-xl border border-sky-300 bg-sky-50 hover:bg-sky-100 font-bold text-[#09579C] cursor-pointer">
+                  ⬆ Importar JSON
+                  <input type="file" id="inputImportPortalJson" accept="application/json,.json" onchange="importarPortalConfigJson(event)" class="hidden">
+                </label>
+                <button type="button" onclick="handleResetPortalConfig()" class="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 font-bold text-[#C41E3A]">↺ Restaurar de Fábrica</button>
+              </div>
             </div>
-            <form onsubmit="handleGuardarPortalConfig(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Nombre Institucional</label>
-                <input type="text" id="pc_inst_nombre" required class="w-full p-2 border rounded-lg">
+
+            <form onsubmit="handleGuardarPortalConfig(event)" class="space-y-6 text-xs">
+              <!-- A. Identidad, Textos, Colores y Modo Producción -->
+              <div class="bg-[#F7F7F7] p-4 rounded-xl border border-slate-200 space-y-3">
+                <strong class="block text-slate-900 uppercase">1. Identidad Institucional, Paleta Visual y Contacto</strong>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Nombre Institucional</label>
+                    <input type="text" id="pc_inst_nombre" required class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Subtítulo Institucional</label>
+                    <input type="text" id="pc_inst_sub" required class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Subtítulo Portal</label>
+                    <input type="text" id="pc_portal_sub" required class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Saludo Barra Superior</label>
+                    <input type="text" id="pc_barra_saludo" class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Etiqueta Superior Hero</label>
+                    <input type="text" id="pc_hero_badge" class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Título Principal (Hero)</label>
+                    <input type="text" id="pc_hero_titulo" required class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div class="sm:col-span-3">
+                    <label class="block font-bold text-slate-700 mb-1">Descripción Principal (Hero)</label>
+                    <textarea id="pc_hero_desc" rows="2" required class="w-full p-2 border rounded-lg bg-white"></textarea>
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Título Encuesta Anónima</label>
+                    <input type="text" id="pc_encuesta_titulo" required class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block font-bold text-slate-700 mb-1">Subtítulo Encuesta Anónima</label>
+                    <input type="text" id="pc_encuesta_sub" required class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Teléfono Salud Municipal</label>
+                    <input type="text" id="pc_telefono" required class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Fono Urgencias (SAMU)</label>
+                    <input type="text" id="pc_urgencias" required class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Correo OIRS</label>
+                    <input type="email" id="pc_email" required class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Dirección Municipal</label>
+                    <input type="text" id="pc_direccion" required class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Descripción Footer</label>
+                    <input type="text" id="pc_footer_desc" class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Créditos Footer</label>
+                    <input type="text" id="pc_footer_cred" class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block font-bold text-slate-700 mb-1">Áreas / Unidades de Derivación (separadas por coma)</label>
+                    <input type="text" id="pc_unidades" required class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">URL Base Portal Embebido</label>
+                    <input type="text" id="pc_embed_url" placeholder="/oirs/" class="w-full p-2 border rounded-lg bg-white font-mono">
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 pt-2 border-t border-slate-200 items-center">
+                  <div class="flex items-center gap-2 bg-white p-2 rounded-lg border">
+                    <input type="color" id="pc_color_primario" value="#0063B9" class="w-8 h-8 rounded cursor-pointer border-0">
+                    <div><strong class="block text-[11px]">Color Primario</strong><span class="text-[10px] text-slate-500">Cabecera y botones</span></div>
+                  </div>
+                  <div class="flex items-center gap-2 bg-white p-2 rounded-lg border">
+                    <input type="color" id="pc_color_secundario" value="#09579C" class="w-8 h-8 rounded cursor-pointer border-0">
+                    <div><strong class="block text-[11px]">Color Secundario</strong><span class="text-[10px] text-slate-500">Barra superior</span></div>
+                  </div>
+                  <div class="flex items-center gap-2 bg-white p-2 rounded-lg border">
+                    <input type="color" id="pc_color_acento" value="#C41E3A" class="w-8 h-8 rounded cursor-pointer border-0">
+                    <div><strong class="block text-[11px]">Color Acento</strong><span class="text-[10px] text-slate-500">Acción principal</span></div>
+                  </div>
+                  <label class="flex items-center gap-2 bg-white p-2.5 rounded-lg border cursor-pointer">
+                    <input type="checkbox" id="pc_mostrar_demo" checked class="w-4 h-4">
+                    <span><strong>Mostrar botones Demo</strong><br><span class="text-[10px] text-slate-500">Desmarcar en producción</span></span>
+                  </label>
+                  <label class="flex items-center gap-2 bg-white p-2.5 rounded-lg border cursor-pointer">
+                    <input type="checkbox" id="pc_ocultar_chrome" class="w-4 h-4">
+                    <span><strong>Modo Embebido Limpio</strong><br><span class="text-[10px] text-slate-500">Ocultar barra en iframe</span></span>
+                  </label>
+                </div>
               </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Subtítulo Institucional</label>
-                <input type="text" id="pc_inst_sub" required class="w-full p-2 border rounded-lg">
+
+              <!-- B. Banner de Aviso / Campaña Activa -->
+              <div class="bg-[#F7F7F7] p-4 rounded-xl border border-slate-200 space-y-3">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                  <strong class="text-slate-900 uppercase">2. Banner Superior de Aviso / Campaña Sanitaria</strong>
+                  <label class="flex items-center gap-2 font-bold text-[#0063B9] cursor-pointer">
+                    <input type="checkbox" id="pc_aviso_activo" checked class="w-4 h-4">
+                    <span>Mostrar banner activo en el portal</span>
+                  </label>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Estilo Visual</label>
+                    <select id="pc_aviso_tipo" class="w-full p-2 border rounded-lg bg-white">
+                      <option value="info">Informativo (Azul)</option>
+                      <option value="alerta">Preventivo / Alerta (Ámbar)</option>
+                      <option value="urgente">Urgencia Sanitaria (Rojo)</option>
+                      <option value="exito">Campaña Activa (Verde)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Título Corto</label>
+                    <input type="text" id="pc_aviso_titulo" class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block font-bold text-slate-700 mb-1">Mensaje del Aviso</label>
+                    <input type="text" id="pc_aviso_texto" class="w-full p-2 border rounded-lg bg-white">
+                  </div>
+                </div>
               </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Título Principal (Hero)</label>
-                <input type="text" id="pc_hero_titulo" required class="w-full p-2 border rounded-lg">
+
+              <!-- C. Tipologías OIRS Autoadministrables -->
+              <div class="bg-[#F7F7F7] p-4 rounded-xl border border-slate-200 space-y-3">
+                <div>
+                  <strong class="block text-slate-900 uppercase">3. Tipologías de Solicitud OIRS Habilitadas</strong>
+                  <span class="text-[11px] text-slate-500">Activa o desactiva tipos de requerimiento y personaliza el nombre visible en el formulario ciudadano y mesón.</span>
+                </div>
+                <div id="builderTipologiasAdmin" class="grid grid-cols-1 sm:grid-cols-5 gap-2.5"></div>
               </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Teléfono Salud Municipal</label>
-                <input type="text" id="pc_telefono" required class="w-full p-2 border rounded-lg">
+
+              <!-- D. Preguntas / Dimensiones Dinámicas de Encuesta Anónima -->
+              <div class="bg-[#F7F7F7] p-4 rounded-xl border border-slate-200 space-y-3">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                  <div>
+                    <strong class="block text-slate-900 uppercase">4. Preguntas / Dimensiones de la Encuesta Anónima (1 a 5 ★)</strong>
+                    <span class="text-[11px] text-slate-500">Agrega, edita o desactiva preguntas evaluadas con estrellas (protegido automáticamente por Ley N.° 19.628).</span>
+                  </div>
+                  <button type="button" onclick="agregarFilaDimensionAdmin()" class="px-3 py-1.5 rounded-lg bg-[#0063B9] hover:bg-[#09579C] text-white font-bold">+ Agregar Pregunta</button>
+                </div>
+                <div id="builderDimensionesAdmin" class="space-y-2"></div>
               </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Correo OIRS</label>
-                <input type="email" id="pc_email" required class="w-full p-2 border rounded-lg">
+
+              <!-- E. Plantillas de Respuesta Rápida para Funcionarios -->
+              <div class="bg-[#F7F7F7] p-4 rounded-xl border border-slate-200 space-y-3">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                  <div>
+                    <strong class="block text-slate-900 uppercase">5. Plantillas Institucionales de Respuesta Rápida</strong>
+                    <span class="text-[11px] text-slate-500">Disponibles con 1 clic al responder/cerrar expedientes OIRS tanto en la Intranet como en WordPress.</span>
+                  </div>
+                  <button type="button" onclick="agregarFilaPlantillaAdmin()" class="px-3 py-1.5 rounded-lg bg-[#0063B9] hover:bg-[#09579C] text-white font-bold">+ Agregar Plantilla</button>
+                </div>
+                <div id="builderPlantillasAdmin" class="space-y-2"></div>
               </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Dirección Municipal</label>
-                <input type="text" id="pc_direccion" required class="w-full p-2 border rounded-lg">
+
+              <!-- F. Comunicados / Noticias y Preguntas Frecuentes (FAQ) -->
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="bg-[#F7F7F7] p-4 rounded-xl border border-slate-200 space-y-3">
+                  <div class="flex justify-between items-center gap-2">
+                    <div>
+                      <strong class="block text-slate-900 uppercase">6. Noticias y Comunicados del Portal</strong>
+                      <span class="text-[11px] text-slate-500">Tarjetas informativas en la portada OIRS.</span>
+                    </div>
+                    <button type="button" onclick="agregarFilaComunicadoAdmin()" class="px-3 py-1.5 rounded-lg bg-[#047857] hover:bg-emerald-800 text-white font-bold">+ Comunicado</button>
+                  </div>
+                  <div id="builderComunicadosAdmin" class="space-y-2"></div>
+                </div>
+
+                <div class="bg-[#F7F7F7] p-4 rounded-xl border border-slate-200 space-y-3">
+                  <div class="flex justify-between items-center gap-2">
+                    <div>
+                      <strong class="block text-slate-900 uppercase">7. Preguntas Frecuentes (FAQ)</strong>
+                      <span class="text-[11px] text-slate-500">Acordeón ciudadano de orientación rápida.</span>
+                    </div>
+                    <button type="button" onclick="agregarFilaFaqAdmin()" class="px-3 py-1.5 rounded-lg bg-[#047857] hover:bg-emerald-800 text-white font-bold">+ Pregunta FAQ</button>
+                  </div>
+                  <div id="builderFaqsAdmin" class="space-y-2"></div>
+                </div>
               </div>
-              <div class="sm:col-span-2">
-                <label class="block font-bold text-slate-700 mb-1">Descripción Principal (Hero)</label>
-                <textarea id="pc_hero_desc" rows="2" required class="w-full p-2 border rounded-lg"></textarea>
+
+              <!-- G. Horarios, Direcciones y Teléfonos por Establecimiento -->
+              <div class="bg-[#F7F7F7] p-4 rounded-xl border border-slate-200 space-y-3">
+                <div>
+                  <strong class="block text-slate-900 uppercase">8. Ficha Pública por Centro de Salud (Horarios, Dirección y Teléfono)</strong>
+                  <span class="text-[11px] text-slate-500">Información visible en las tarjetas de establecimientos de la página de Inicio.</span>
+                </div>
+                <div id="builderDetalleCentrosAdmin" class="space-y-2"></div>
               </div>
-              <div class="sm:col-span-2">
-                <label class="block font-bold text-slate-700 mb-1">Áreas / Unidades de Derivación (separadas por coma)</label>
-                <input type="text" id="pc_unidades" required class="w-full p-2 border rounded-lg">
-              </div>
-              <div class="sm:col-span-2 flex justify-end">
-                <button type="submit" class="px-5 py-2.5 bg-indigo-700 hover:bg-indigo-800 text-white font-bold rounded-xl transition">Guardar Personalización del Portal</button>
+
+              <div class="flex justify-end gap-3 pt-2">
+                <button type="submit" class="px-6 py-3 bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold rounded-xl shadow-md transition">💾 Guardar Toda la Autoadministración del Portal</button>
               </div>
             </form>
           </div>
@@ -1198,7 +1417,12 @@
         </div>
       </div>
       <form onsubmit="handleCerrarTicket(event)" class="space-y-3 border-t pt-3">
-        <label class="block font-bold text-slate-700">2. Redactar respuesta final y cerrar caso</label>
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <label class="block font-bold text-slate-700">2. Redactar respuesta final y cerrar caso</label>
+          <select id="gestPlantillaSelect" onchange="aplicarPlantillaGestion(this.value)" class="p-1.5 border border-sky-200 rounded-lg bg-sky-50 text-[#09579C] font-semibold text-[11px] max-w-[240px]">
+            <option value="">⚡ Insertar plantilla oficial...</option>
+          </select>
+        </div>
         <textarea id="gestRespuestaTexto" required rows="3" class="w-full p-2.5 border rounded-lg">Se revisó el caso con la jefatura correspondiente y se regularizó la atención prioritaria del paciente.</textarea>
         <div class="flex justify-end gap-2">
           <button type="button" onclick="document.getElementById('modalGestion').classList.add('hidden')" class="px-4 py-2 border rounded-xl">Cancelar</button>
@@ -1258,7 +1482,7 @@
       claridad_indicaciones_medicas: 5
     };
 
-    const starDimensions = [
+    let starDimensions = [
       { key: 'trato_personal', label: 'Trato y Amabilidad del Personal', sub: '¿Fueron respetuosos y claros al atenderte?' },
       { key: 'tiempo_espera', label: 'Tiempos de Espera', sub: '¿Esperaste un tiempo razonable en atención o farmacia?' },
       { key: 'infraestructura_limpieza', label: 'Limpieza y Comodidad del Recinto', sub: '¿Estaban limpias las salas de espera y boxes?' },
@@ -1300,17 +1524,20 @@
 
     function renderStarDimensions() {
       const box = document.getElementById('starDimensionsContainer');
-      box.innerHTML = starDimensions.map(d => `
+      if (!box) return;
+      box.innerHTML = starDimensions.map(d => {
+        const score = encuestaScores[d.key] ?? 5;
+        return `
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-3.5 rounded-xl border border-slate-200">
           <div>
-            <span class="text-sm font-bold text-slate-800 block">${d.label}</span>
-            <span class="text-xs text-[#5C6873]">${d.sub}</span>
+            <span class="text-sm font-bold text-slate-800 block">${escHtml(d.label)}</span>
+            <span class="text-xs text-[#5C6873]">${escHtml(d.sub)}</span>
           </div>
-          <div class="flex items-center gap-1" id="stars-${d.key}">
-            ${[1,2,3,4,5].map(n => `<button type="button" onclick="setStar('${d.key}', ${n})" aria-label="${n} estrellas" class="text-2xl leading-none px-0.5 ${n <= encuestaScores[d.key] ? 'star-active' : 'star-inactive'}">★</button>`).join('')}
+          <div class="flex items-center gap-1" id="stars-${escHtml(d.key)}">
+            ${[1,2,3,4,5].map(n => `<button type="button" onclick="setStar('${escHtml(d.key)}', ${n})" aria-label="${n} estrellas" class="text-2xl leading-none px-0.5 ${n <= score ? 'star-active' : 'star-inactive'}">★</button>`).join('')}
           </div>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
     }
 
     function setStar(key, val) {
@@ -1642,9 +1869,38 @@
     }
 
     let portalConfigCache = {};
+    let plantillasRespuestaCache = [];
+
+    function aplicarTemaDinamico(pc) {
+      const prim = /^#[0-9A-Fa-f]{6}$/.test(pc.color_primario || '') ? pc.color_primario : '#0063B9';
+      const sec = /^#[0-9A-Fa-f]{6}$/.test(pc.color_secundario || '') ? pc.color_secundario : '#09579C';
+      const acc = /^#[0-9A-Fa-f]{6}$/.test(pc.color_acento || '') ? pc.color_acento : '#C41E3A';
+
+      document.documentElement.style.setProperty('--plc-blue', prim);
+      document.documentElement.style.setProperty('--plc-blue-deep', sec);
+      document.documentElement.style.setProperty('--plc-red', acc);
+
+      const styleEl = document.getElementById('dynamicPortalTheme');
+      if (!styleEl) return;
+      styleEl.textContent = `
+        .plc-diagonal-header { background: linear-gradient(105deg, #FFFFFF 0%, #FFFFFF 35%, ${prim} 35.15%, ${prim} 100%) !important; }
+        @media (max-width: 1023px) { .plc-diagonal-header { background: linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 46%, ${prim} 46.1%, ${prim} 100%) !important; } }
+        #topUtilityBar { background-color: ${sec} !important; }
+        .bg-\\[\\#0063B9\\] { background-color: ${prim} !important; }
+        .text-\\[\\#0063B9\\] { color: ${prim} !important; }
+        .border-\\[\\#0063B9\\], .border-l-\\[\\#0063B9\\] { border-color: ${prim} !important; }
+        .bg-\\[\\#09579C\\] { background-color: ${sec} !important; }
+        .text-\\[\\#09579C\\] { color: ${sec} !important; }
+        .bg-\\[\\#C41E3A\\] { background-color: ${acc} !important; }
+        .text-\\[\\#C41E3A\\] { color: ${acc} !important; }
+        .border-\\[\\#C41E3A\\] { border-color: ${acc} !important; }
+      `;
+    }
 
     function aplicarPortalConfig(pc) {
       portalConfigCache = pc || {};
+      aplicarTemaDinamico(portalConfigCache);
+
       const setText = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined && val !== '') el.textContent = val; };
       setText('portalInstNombre', pc.institucion_nombre);
       setText('portalInstSubtitulo', pc.institucion_subtitulo);
@@ -1675,12 +1931,120 @@
         footerFono.textContent = `${pc.telefono_contacto} • SAMU ${pc.telefono_urgencias || '131'}`;
       }
 
+      // Banner de Aviso / Campaña Activa
+      const bannerEl = document.getElementById('portalAlertBanner');
+      if (bannerEl) {
+        const activo = Boolean(pc.aviso_activo) && ((pc.aviso_titulo || '').trim() !== '' || (pc.aviso_texto || '').trim() !== '');
+        if (!activo) {
+          bannerEl.classList.add('hidden');
+        } else {
+          const tipo = pc.aviso_tipo || 'info';
+          const estilos = {
+            info: { bar: 'bg-sky-50 border-sky-200 text-sky-950', badge: 'bg-[#0063B9] text-white', label: 'AVISO' },
+            alerta: { bar: 'bg-amber-50 border-amber-300 text-amber-950', badge: 'bg-amber-600 text-white', label: 'PREVENTIVO' },
+            urgente: { bar: 'bg-rose-50 border-rose-300 text-rose-950', badge: 'bg-[#C41E3A] text-white', label: 'URGENTE' },
+            exito: { bar: 'bg-emerald-50 border-emerald-300 text-emerald-950', badge: 'bg-[#047857] text-white', label: 'CAMPAÑA' }
+          };
+          const st = estilos[tipo] || estilos.info;
+          bannerEl.className = `border-b px-4 py-2.5 text-xs transition ${st.bar}`;
+          const bdg = document.getElementById('portalAlertBadge');
+          if (bdg) { bdg.className = `px-2 py-0.5 rounded-full font-extrabold uppercase text-[10px] tracking-wider ${st.badge}`; bdg.textContent = st.label; }
+          document.getElementById('portalAlertTitulo').textContent = pc.aviso_titulo || '';
+          document.getElementById('portalAlertTexto').textContent = pc.aviso_texto || '';
+        }
+      }
+
+      // Modo Producción vs Modo Demo (visibilidad de botones de autocompletado/ejemplo)
+      const mostrarDemo = pc.mostrar_accesos_demo !== undefined ? Boolean(pc.mostrar_accesos_demo) : true;
+      ['btnDemoOirs', 'boxEjemplosConsulta', 'boxAccesosDemoLogin'].forEach(id => {
+        document.getElementById(id)?.classList.toggle('hidden', !mostrarDemo);
+      });
+
+      // Unidades de derivación dinámicas
       if (Array.isArray(pc.unidades_derivacion) && pc.unidades_derivacion.length) {
         const opts = pc.unidades_derivacion.map(u => `<option value="${escHtml(u)}">${escHtml(u)}</option>`).join('');
         const uSel = document.getElementById('oirs_unidad_select');
         const gSel = document.getElementById('gestUnidadSelect');
         if (uSel) uSel.innerHTML = opts;
         if (gSel) gSel.innerHTML = opts;
+      }
+
+      // Tipologías OIRS dinámicas (formulario ciudadano + mesón papel)
+      if (Array.isArray(pc.tipologias_oirs) && pc.tipologias_oirs.length) {
+        const activas = pc.tipologias_oirs.filter(t => t && t.activa);
+        const listaTips = activas.length ? activas : [{ codigo: 'RECLAMO', etiqueta: 'Reclamo', activa: true }];
+        const gridTip = document.getElementById('gridTipologiasOirs');
+        if (gridTip) {
+          gridTip.innerHTML = listaTips.map((t, idx) => `
+            <label class="p-3 rounded-xl border border-slate-200 cursor-pointer hover:border-[#0063B9] has-[:checked]:border-2 has-[:checked]:border-[#0063B9] has-[:checked]:bg-sky-50/60 transition">
+              <input type="radio" name="oirs_tipo_radio" value="${escHtml(t.codigo)}" class="hidden" ${idx === 0 ? 'checked' : ''}> ${escHtml(t.etiqueta)}
+            </label>`).join('');
+        }
+        const selPapel = document.getElementById('tipoPapel');
+        if (selPapel) {
+          selPapel.innerHTML = listaTips.map(t => `<option value="${escHtml(t.codigo)}">${escHtml(t.etiqueta)}</option>`).join('');
+        }
+      }
+
+      // Dimensiones dinámicas de la Encuesta Anónima
+      if (Array.isArray(pc.dimensiones_encuesta) && pc.dimensiones_encuesta.length) {
+        const dimsActivas = pc.dimensiones_encuesta.filter(d => d && d.activa && d.clave);
+        if (dimsActivas.length) {
+          starDimensions = dimsActivas.map(d => ({
+            key: d.clave,
+            label: d.titulo || d.clave,
+            sub: d.pregunta || ''
+          }));
+          const activeSet = new Set(starDimensions.map(d => d.key));
+          Object.keys(encuestaScores).forEach(k => { if (!activeSet.has(k)) delete encuestaScores[k]; });
+          starDimensions.forEach(d => { if (!encuestaScores[d.key]) encuestaScores[d.key] = 5; });
+          renderStarDimensions();
+        }
+      }
+
+      // Plantillas de Respuesta Rápida Institucional
+      plantillasRespuestaCache = Array.isArray(pc.plantillas_respuesta) ? pc.plantillas_respuesta : [];
+      const selPlantilla = document.getElementById('gestPlantillaSelect');
+      if (selPlantilla) {
+        selPlantilla.innerHTML = '<option value="">⚡ Insertar plantilla oficial...</option>' +
+          plantillasRespuestaCache.map((pl, i) => `<option value="${i}">${escHtml(pl.titulo)}</option>`).join('');
+      }
+
+      // Comunicados / Noticias del Portal OIRS
+      const boxCom = document.getElementById('boxComunicadosInicio');
+      const gridCom = document.getElementById('gridComunicadosInicio');
+      if (boxCom && gridCom) {
+        const comActivos = (Array.isArray(pc.comunicados_portal) ? pc.comunicados_portal : []).filter(c => c && c.activo);
+        boxCom.classList.toggle('hidden', comActivos.length === 0);
+        gridCom.innerHTML = comActivos.map(c => `
+          <article class="bg-[#F7F7F7] rounded-xl p-5 border border-slate-200 border-l-4 border-l-[#0063B9] space-y-2">
+            <div class="flex justify-between items-center text-[11px]">
+              <span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-[#09579C] font-bold">${escHtml(c.categoria || 'Comunicado DSM')}</span>
+              <span class="font-mono text-slate-500">${escHtml(c.fecha || '')}</span>
+            </div>
+            <h3 class="font-bold text-slate-900 text-sm">${escHtml(c.titulo)}</h3>
+            <p class="text-xs text-[#5C6873] leading-relaxed">${escHtml(c.resumen)}</p>
+          </article>`).join('');
+      }
+
+      // Preguntas Frecuentes (FAQ) del Portal OIRS
+      const boxFaq = document.getElementById('boxFaqsInicio');
+      const listFaq = document.getElementById('listaFaqsInicio');
+      if (boxFaq && listFaq) {
+        const faqActivas = (Array.isArray(pc.faqs_portal) ? pc.faqs_portal : []).filter(f => f && f.activa);
+        boxFaq.classList.toggle('hidden', faqActivas.length === 0);
+        listFaq.innerHTML = faqActivas.map(f => `
+          <details class="bg-white rounded-xl border border-slate-200 plc-card-shadow p-4 group">
+            <summary class="font-bold text-sm text-slate-900 cursor-pointer flex justify-between items-center gap-3">
+              <span>${escHtml(f.pregunta)}</span>
+              <span class="text-[#0063B9] font-black text-base group-open:rotate-45 transition">+</span>
+            </summary>
+            <p class="text-xs text-[#5C6873] leading-relaxed mt-2.5 pt-2.5 border-t border-slate-100">${escHtml(f.respuesta)}</p>
+          </details>`).join('');
+      }
+
+      if (establecimientosCache.length) {
+        poblarEstablecimientos(establecimientosCache);
       }
 
       if (pc.ocultar_chrome_en_embed && window.self !== window.top) {
@@ -1696,17 +2060,20 @@
       const filterCentro = document.getElementById('dashFilterCentro');
       const newUCentro = document.getElementById('new_u_centro');
       establecimientosCache = lista;
+      const prevSel = sel.value;
       sel.innerHTML = '<option value="">Seleccione un centro de salud...</option>';
       if (selEncuesta) selEncuesta.innerHTML = '';
       if (filterCentro) filterCentro.innerHTML = '<option value="">Establecimiento: Todos</option>';
       if (newUCentro) newUCentro.innerHTML = '';
       grid.innerHTML = '';
+      const detallesMap = (portalConfigCache && typeof portalConfigCache.detalle_centros === 'object' && portalConfigCache.detalle_centros) ? portalConfigCache.detalle_centros : {};
       establecimientosCache.forEach(c => {
         const opt = `<option value="${c.id_establecimiento}">${escHtml(c.nombre_centro)}</option>`;
         sel.innerHTML += opt;
         if (selEncuesta) selEncuesta.innerHTML += `<option value="${escHtml(normalizarClaveCentroJs(c.nombre_centro))}">${escHtml(c.nombre_centro)}</option>`;
         if (filterCentro) filterCentro.innerHTML += opt;
         if (newUCentro) newUCentro.innerHTML += opt;
+        const det = detallesMap[c.nombre_centro] || {};
         const topBorder = c.tipo_centro === 'SAR' ? 'border-[#C41E3A]' : c.tipo_centro === 'POSTA_RURAL' ? 'border-[#32C5D2]' : 'border-[#0063B9]';
         const btnBg = c.tipo_centro === 'SAR' ? 'bg-[#C41E3A] hover:bg-[#8E1428]' : 'bg-[#0063B9] hover:bg-[#09579C]';
         grid.innerHTML += `
@@ -1718,12 +2085,16 @@
               </div>
               <h3 class="font-bold text-slate-900 text-sm">${escHtml(c.nombre_centro)}</h3>
               <p class="text-xs text-[#5C6873] mt-1">Comuna: ${escHtml(c.comuna)}</p>
+              ${det.horario ? `<p class="text-[11px] text-slate-700 mt-1.5"><strong>Horario:</strong> ${escHtml(det.horario)}</p>` : ''}
+              ${det.direccion ? `<p class="text-[11px] text-slate-600"><strong>Dirección:</strong> ${escHtml(det.direccion)}</p>` : ''}
+              ${det.telefono ? `<p class="text-[11px] text-[#0063B9] font-semibold"><strong>Fono:</strong> ${escHtml(det.telefono)}</p>` : ''}
             </div>
             <button onclick="prefillCentro(${c.id_establecimiento})" class="mt-4 w-full py-2 text-xs font-bold rounded-lg ${btnBg} text-white transition">
               Escribir a este Centro
             </button>
           </div>`;
       });
+      if (prevSel) sel.value = prevSel;
     }
 
     function prefillCentro(id) {
@@ -1760,10 +2131,7 @@
     function limpiarFormularioEncuesta() {
       pedirConfirmacionLimpiar('¿Limpiar tu evaluación de atención?', () => {
         document.getElementById('formEncuestaAnonima').reset();
-        encuestaScores.trato_personal = 5;
-        encuestaScores.tiempo_espera = 5;
-        encuestaScores.infraestructura_limpieza = 5;
-        encuestaScores.claridad_indicaciones_medicas = 5;
+        starDimensions.forEach(d => { encuestaScores[d.key] = 5; });
         renderStarDimensions();
         mostrarToast('Encuesta limpia', 'Se restablecieron las estrellas y el comentario.', 'info');
       });
@@ -2285,6 +2653,21 @@
             </div>
           </div>`;
       }).join('');
+
+      const boxDim = document.getElementById('boxPromedioDimensiones');
+      const gridDim = document.getElementById('gridPromedioDimensiones');
+      if (boxDim && gridDim) {
+        const dims = Array.isArray(rep.promedio_por_dimension) ? rep.promedio_por_dimension : [];
+        boxDim.classList.toggle('hidden', dims.length === 0);
+        gridDim.innerHTML = dims.map(d => `
+          <div class="p-3 rounded-xl bg-white border border-slate-200 flex justify-between items-center gap-2">
+            <div>
+              <strong class="block text-slate-800">${escHtml(d.titulo)}</strong>
+              <span class="text-[10px] text-slate-500">${d.votos} respuesta(s)</span>
+            </div>
+            <span class="px-2.5 py-1 rounded-full badge-semaforo-verde font-bold whitespace-nowrap">★ ${d.promedio ?? '-'}</span>
+          </div>`).join('');
+      }
     }
 
     function exportarReporteCausasCsv() {
@@ -2385,6 +2768,19 @@
       if (res.ok) cargarBandeja();
     }
 
+    function handleResetConfigGlobal() {
+      pedirConfirmacionLimpiar('¿Restaurar plazos y cantidades globales a sus valores legales de fábrica (15 días hábiles)?', async () => {
+        const res = await apiFetch('/api/admin/config/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+          body: '{}'
+        });
+        const data = await res.json();
+        mostrarToast(res.ok ? 'Valores restaurados' : 'Error', data.mensaje || data.error, res.ok ? 'success' : 'danger');
+        if (res.ok) { cargarConfigAdmin(); cargarBandeja(); }
+      });
+    }
+
     async function cargarUsuariosAdmin() {
       const res = await apiFetch('/api/admin/usuarios');
       if (!res.ok) return;
@@ -2474,12 +2870,36 @@
       if (!tbody) return;
       tbody.innerHTML = (data.feriados || []).map(f => `
         <tr class="hover:bg-slate-50">
-          <td class="p-2.5 font-mono font-bold text-[#09579C]">${escHtml(f.fecha)}</td>
-          <td class="p-2.5">${escHtml(f.glosa)}</td>
-          <td class="p-2.5"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${Number(f.irrenunciable) ? 'badge-semaforo-rojo' : 'bg-slate-100 text-slate-600'}">${Number(f.irrenunciable) ? 'Irrenunciable' : 'Legal'}</span></td>
-          <td class="p-2.5 text-right"><button type="button" onclick="eliminarFeriadoAdmin(${f.id_feriado}, '${escHtml(f.fecha)}')" class="px-2.5 py-1 rounded-lg border border-rose-200 text-[#C41E3A] hover:bg-rose-50 font-bold">Eliminar</button></td>
+          <td class="p-2"><input type="date" id="fer-fec-${f.id_feriado}" value="${escHtml(f.fecha)}" class="p-1.5 border rounded-lg font-mono text-xs bg-white"></td>
+          <td class="p-2"><input type="text" id="fer-glo-${f.id_feriado}" value="${escHtml(f.glosa)}" class="w-full p-1.5 border rounded-lg text-xs bg-white"></td>
+          <td class="p-2">
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold">
+              <input type="checkbox" id="fer-irr-${f.id_feriado}" ${Number(f.irrenunciable) ? 'checked' : ''} class="w-3.5 h-3.5">
+              <span>Irrenunciable</span>
+            </label>
+          </td>
+          <td class="p-2 text-right whitespace-nowrap space-x-1">
+            <button type="button" onclick="handleActualizarFeriadoAdmin(${f.id_feriado})" class="px-2.5 py-1 rounded-lg bg-[#0063B9] hover:bg-[#09579C] text-white font-bold">Guardar</button>
+            <button type="button" onclick="eliminarFeriadoAdmin(${f.id_feriado}, '${escHtml(f.fecha)}')" class="px-2.5 py-1 rounded-lg border border-rose-200 text-[#C41E3A] hover:bg-rose-50 font-bold">Eliminar</button>
+          </td>
         </tr>
       `).join('');
+    }
+
+    async function handleActualizarFeriadoAdmin(idFeriado) {
+      const res = await apiFetch('/api/admin/feriados/actualizar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        body: JSON.stringify({
+          id_feriado: idFeriado,
+          fecha: document.getElementById('fer-fec-' + idFeriado).value,
+          glosa: document.getElementById('fer-glo-' + idFeriado).value,
+          irrenunciable: document.getElementById('fer-irr-' + idFeriado).checked ? 1 : 0
+        })
+      });
+      const data = await res.json();
+      mostrarToast(res.ok ? 'Feriado actualizado' : 'Error', data.mensaje || data.error, res.ok ? 'success' : 'danger');
+      if (res.ok) { cargarFeriadosAdmin(); cargarBandeja(); }
     }
 
     async function handleCrearFeriadoAdmin(e) {
@@ -2566,41 +2986,316 @@
       if (res.ok) { cargarEstablecimientosAdmin(); recargarPortalPublico(); }
     }
 
+    function renderBuildersPortalAdmin(pc, centrosLista) {
+      // 1. Tipologías OIRS
+      const defTips = [
+        { codigo: 'RECLAMO', etiqueta: 'Reclamo', activa: true },
+        { codigo: 'CONSULTA', etiqueta: 'Consulta', activa: true },
+        { codigo: 'SUGERENCIA', etiqueta: 'Sugerencia', activa: true },
+        { codigo: 'SOLICITUD', etiqueta: 'Solicitud', activa: true },
+        { codigo: 'FELICITACION', etiqueta: 'Felicitación', activa: true }
+      ];
+      const tips = Array.isArray(pc.tipologias_oirs) && pc.tipologias_oirs.length ? pc.tipologias_oirs : defTips;
+      const boxTip = document.getElementById('builderTipologiasAdmin');
+      if (boxTip) {
+        boxTip.innerHTML = tips.map(t => `
+          <div class="bg-white p-2.5 rounded-lg border border-slate-200 space-y-1.5" data-tip-codigo="${escHtml(t.codigo)}">
+            <label class="flex items-center justify-between font-bold text-[11px] text-[#09579C]">
+              <span class="font-mono">${escHtml(t.codigo)}</span>
+              <input type="checkbox" class="tip-activa w-4 h-4" ${t.activa ? 'checked' : ''}>
+            </label>
+            <input type="text" class="tip-etiqueta w-full p-1.5 border rounded text-xs" value="${escHtml(t.etiqueta)}" placeholder="Nombre público">
+          </div>`).join('');
+      }
+
+      // 2. Dimensiones de Encuesta
+      const boxDim = document.getElementById('builderDimensionesAdmin');
+      if (boxDim) {
+        boxDim.innerHTML = '';
+        (Array.isArray(pc.dimensiones_encuesta) ? pc.dimensiones_encuesta : []).forEach(d => agregarFilaDimensionAdmin(d));
+      }
+
+      // 3. Plantillas de Respuesta
+      const boxPl = document.getElementById('builderPlantillasAdmin');
+      if (boxPl) {
+        boxPl.innerHTML = '';
+        (Array.isArray(pc.plantillas_respuesta) ? pc.plantillas_respuesta : []).forEach(p => agregarFilaPlantillaAdmin(p));
+      }
+
+      // 4. Comunicados
+      const boxCom = document.getElementById('builderComunicadosAdmin');
+      if (boxCom) {
+        boxCom.innerHTML = '';
+        (Array.isArray(pc.comunicados_portal) ? pc.comunicados_portal : []).forEach(c => agregarFilaComunicadoAdmin(c));
+      }
+
+      // 5. FAQs
+      const boxFaq = document.getElementById('builderFaqsAdmin');
+      if (boxFaq) {
+        boxFaq.innerHTML = '';
+        (Array.isArray(pc.faqs_portal) ? pc.faqs_portal : []).forEach(f => agregarFilaFaqAdmin(f));
+      }
+
+      // 6. Detalle por Centro de Salud
+      const boxDet = document.getElementById('builderDetalleCentrosAdmin');
+      if (boxDet) {
+        const detMap = (pc.detalle_centros && typeof pc.detalle_centros === 'object') ? pc.detalle_centros : {};
+        const centros = (centrosLista && centrosLista.length) ? centrosLista : establecimientosCache;
+        boxDet.innerHTML = centros.map(c => {
+          const info = detMap[c.nombre_centro] || {};
+          return `
+            <div class="bg-white p-2.5 rounded-lg border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center" data-det-centro="${escHtml(c.nombre_centro)}">
+              <strong class="sm:col-span-3 text-slate-800">${escHtml(c.nombre_centro)}</strong>
+              <input type="text" class="det-horario sm:col-span-3 p-1.5 border rounded" value="${escHtml(info.horario || '')}" placeholder="Horario (ej: Lun-Vie 08:00-20:00)">
+              <input type="text" class="det-direccion sm:col-span-4 p-1.5 border rounded" value="${escHtml(info.direccion || '')}" placeholder="Dirección o sector">
+              <input type="text" class="det-telefono sm:col-span-2 p-1.5 border rounded" value="${escHtml(info.telefono || '')}" placeholder="Teléfono">
+            </div>`;
+        }).join('');
+      }
+    }
+
+    function agregarFilaDimensionAdmin(d = { clave: '', titulo: '', pregunta: '', activa: true }) {
+      const box = document.getElementById('builderDimensionesAdmin');
+      if (!box) return;
+      const row = document.createElement('div');
+      row.className = 'dim-row bg-white p-2.5 rounded-lg border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center';
+      row.innerHTML = `
+        <input type="text" class="dim-titulo sm:col-span-4 p-1.5 border rounded font-semibold" value="${escHtml(d.titulo || '')}" placeholder="Título (ej: Disponibilidad Farmacia)" required>
+        <input type="text" class="dim-pregunta sm:col-span-5 p-1.5 border rounded" value="${escHtml(d.pregunta || '')}" placeholder="Pregunta al vecino (ej: ¿Recibiste tus medicamentos?)">
+        <input type="text" class="dim-clave sm:col-span-2 p-1.5 border rounded font-mono text-[11px]" value="${escHtml(d.clave || '')}" placeholder="clave_auto">
+        <div class="sm:col-span-1 flex items-center justify-end gap-2">
+          <input type="checkbox" class="dim-activa w-4 h-4" title="Activa" ${d.activa !== false ? 'checked' : ''}>
+          <button type="button" onclick="this.closest('.dim-row').remove()" class="text-[#C41E3A] font-bold px-1.5 py-0.5 rounded hover:bg-rose-50" title="Eliminar">✕</button>
+        </div>`;
+      box.appendChild(row);
+    }
+
+    function agregarFilaPlantillaAdmin(p = { titulo: '', contenido: '' }) {
+      const box = document.getElementById('builderPlantillasAdmin');
+      if (!box) return;
+      const row = document.createElement('div');
+      row.className = 'pl-row bg-white p-2.5 rounded-lg border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2 items-start';
+      row.innerHTML = `
+        <input type="text" class="pl-titulo sm:col-span-4 p-1.5 border rounded font-semibold" value="${escHtml(p.titulo || '')}" placeholder="Nombre corto de la plantilla">
+        <textarea rows="2" class="pl-contenido sm:col-span-7 p-1.5 border rounded" placeholder="Texto formal de respuesta OIRS...">${escHtml(p.contenido || '')}</textarea>
+        <div class="sm:col-span-1 flex justify-end">
+          <button type="button" onclick="this.closest('.pl-row').remove()" class="text-[#C41E3A] font-bold px-2 py-1 rounded hover:bg-rose-50">✕</button>
+        </div>`;
+      box.appendChild(row);
+    }
+
+    function agregarFilaComunicadoAdmin(c = { titulo: '', fecha: new Date().toISOString().slice(0,10), categoria: 'Salud Comunal', resumen: '', activo: true }) {
+      const box = document.getElementById('builderComunicadosAdmin');
+      if (!box) return;
+      const row = document.createElement('div');
+      row.className = 'com-row bg-white p-2.5 rounded-lg border border-slate-200 space-y-1.5';
+      row.innerHTML = `
+        <div class="grid grid-cols-12 gap-1.5 items-center">
+          <input type="text" class="com-titulo col-span-6 p-1.5 border rounded font-semibold" value="${escHtml(c.titulo || '')}" placeholder="Título del comunicado">
+          <input type="text" class="com-cat col-span-3 p-1.5 border rounded" value="${escHtml(c.categoria || 'Comunicado DSM')}" placeholder="Categoría">
+          <input type="date" class="com-fecha col-span-2 p-1 border rounded font-mono text-[11px]" value="${escHtml(c.fecha || new Date().toISOString().slice(0,10))}">
+          <div class="col-span-1 flex items-center justify-end gap-1">
+            <input type="checkbox" class="com-activo w-3.5 h-3.5" ${c.activo !== false ? 'checked' : ''} title="Visible">
+            <button type="button" onclick="this.closest('.com-row').remove()" class="text-[#C41E3A] font-bold px-1">✕</button>
+          </div>
+        </div>
+        <textarea rows="2" class="com-resumen w-full p-1.5 border rounded" placeholder="Resumen ciudadano del comunicado...">${escHtml(c.resumen || '')}</textarea>`;
+      box.appendChild(row);
+    }
+
+    function agregarFilaFaqAdmin(f = { pregunta: '', respuesta: '', activa: true }) {
+      const box = document.getElementById('builderFaqsAdmin');
+      if (!box) return;
+      const row = document.createElement('div');
+      row.className = 'faq-row bg-white p-2.5 rounded-lg border border-slate-200 space-y-1.5';
+      row.innerHTML = `
+        <div class="flex items-center gap-2">
+          <input type="text" class="faq-pregunta flex-grow p-1.5 border rounded font-semibold" value="${escHtml(f.pregunta || '')}" placeholder="¿Pregunta frecuente ciudadana?">
+          <input type="checkbox" class="faq-activa w-3.5 h-3.5" ${f.activa !== false ? 'checked' : ''} title="Visible">
+          <button type="button" onclick="this.closest('.faq-row').remove()" class="text-[#C41E3A] font-bold px-1.5">✕</button>
+        </div>
+        <textarea rows="2" class="faq-respuesta w-full p-1.5 border rounded" placeholder="Respuesta clara y directa...">${escHtml(f.respuesta || '')}</textarea>`;
+      box.appendChild(row);
+    }
+
     async function cargarPortalConfigAdmin() {
       const res = await apiFetch('/api/portal/config');
       if (!res.ok) return;
       const data = await res.json();
       const pc = data.portal_config || {};
+      poblarFormularioPortalAdmin(pc, data.establecimientos || establecimientosCache);
+    }
+
+    function poblarFormularioPortalAdmin(pc, centrosLista) {
       const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
+      const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
       setVal('pc_inst_nombre', pc.institucion_nombre);
       setVal('pc_inst_sub', pc.institucion_subtitulo);
+      setVal('pc_portal_sub', pc.portal_subtitulo);
+      setVal('pc_barra_saludo', pc.barra_saludo);
+      setVal('pc_hero_badge', pc.hero_badge);
       setVal('pc_hero_titulo', pc.hero_titulo);
       setVal('pc_hero_desc', pc.hero_descripcion);
+      setVal('pc_encuesta_titulo', pc.encuesta_titulo);
+      setVal('pc_encuesta_sub', pc.encuesta_subtitulo);
       setVal('pc_telefono', pc.telefono_contacto);
+      setVal('pc_urgencias', pc.telefono_urgencias);
       setVal('pc_email', pc.email_contacto);
       setVal('pc_direccion', pc.direccion_institucional);
+      setVal('pc_footer_desc', pc.footer_descripcion);
+      setVal('pc_footer_cred', pc.footer_creditos);
       setVal('pc_unidades', Array.isArray(pc.unidades_derivacion) ? pc.unidades_derivacion.join(', ') : '');
+      setVal('pc_embed_url', pc.portal_embed_url);
+      setVal('pc_color_primario', pc.color_primario || '#0063B9');
+      setVal('pc_color_secundario', pc.color_secundario || '#09579C');
+      setVal('pc_color_acento', pc.color_acento || '#C41E3A');
+      setChk('pc_mostrar_demo', pc.mostrar_accesos_demo !== undefined ? pc.mostrar_accesos_demo : true);
+      setChk('pc_ocultar_chrome', pc.ocultar_chrome_en_embed);
+      setChk('pc_aviso_activo', pc.aviso_activo !== undefined ? pc.aviso_activo : true);
+      setVal('pc_aviso_tipo', pc.aviso_tipo || 'info');
+      setVal('pc_aviso_titulo', pc.aviso_titulo);
+      setVal('pc_aviso_texto', pc.aviso_texto);
+      renderBuildersPortalAdmin(pc, centrosLista);
+    }
+
+    function recolectarPayloadPortalAdmin() {
+      const tipologias_oirs = Array.from(document.querySelectorAll('#builderTipologiasAdmin [data-tip-codigo]')).map(el => ({
+        codigo: el.getAttribute('data-tip-codigo'),
+        etiqueta: el.querySelector('.tip-etiqueta')?.value || '',
+        activa: Boolean(el.querySelector('.tip-activa')?.checked)
+      }));
+
+      const dimensiones_encuesta = Array.from(document.querySelectorAll('#builderDimensionesAdmin .dim-row')).map(el => ({
+        clave: el.querySelector('.dim-clave')?.value || '',
+        titulo: el.querySelector('.dim-titulo')?.value || '',
+        pregunta: el.querySelector('.dim-pregunta')?.value || '',
+        activa: Boolean(el.querySelector('.dim-activa')?.checked)
+      })).filter(d => d.titulo.trim() !== '');
+
+      const plantillas_respuesta = Array.from(document.querySelectorAll('#builderPlantillasAdmin .pl-row')).map(el => ({
+        titulo: el.querySelector('.pl-titulo')?.value || '',
+        contenido: el.querySelector('.pl-contenido')?.value || ''
+      })).filter(p => p.titulo.trim() !== '' && p.contenido.trim() !== '');
+
+      const comunicados_portal = Array.from(document.querySelectorAll('#builderComunicadosAdmin .com-row')).map(el => ({
+        titulo: el.querySelector('.com-titulo')?.value || '',
+        categoria: el.querySelector('.com-cat')?.value || 'Comunicado DSM',
+        fecha: el.querySelector('.com-fecha')?.value || '',
+        resumen: el.querySelector('.com-resumen')?.value || '',
+        activo: Boolean(el.querySelector('.com-activo')?.checked)
+      })).filter(c => c.titulo.trim() !== '' && c.resumen.trim() !== '');
+
+      const faqs_portal = Array.from(document.querySelectorAll('#builderFaqsAdmin .faq-row')).map(el => ({
+        pregunta: el.querySelector('.faq-pregunta')?.value || '',
+        respuesta: el.querySelector('.faq-respuesta')?.value || '',
+        activa: Boolean(el.querySelector('.faq-activa')?.checked)
+      })).filter(f => f.pregunta.trim() !== '' && f.respuesta.trim() !== '');
+
+      const detalle_centros = {};
+      document.querySelectorAll('#builderDetalleCentrosAdmin [data-det-centro]').forEach(el => {
+        const key = el.getAttribute('data-det-centro');
+        if (!key) return;
+        detalle_centros[key] = {
+          horario: el.querySelector('.det-horario')?.value || '',
+          direccion: el.querySelector('.det-direccion')?.value || '',
+          telefono: el.querySelector('.det-telefono')?.value || ''
+        };
+      });
+
+      return {
+        institucion_nombre: document.getElementById('pc_inst_nombre').value,
+        institucion_subtitulo: document.getElementById('pc_inst_sub').value,
+        portal_subtitulo: document.getElementById('pc_portal_sub').value,
+        barra_saludo: document.getElementById('pc_barra_saludo').value,
+        hero_badge: document.getElementById('pc_hero_badge').value,
+        hero_titulo: document.getElementById('pc_hero_titulo').value,
+        hero_descripcion: document.getElementById('pc_hero_desc').value,
+        encuesta_titulo: document.getElementById('pc_encuesta_titulo').value,
+        encuesta_subtitulo: document.getElementById('pc_encuesta_sub').value,
+        telefono_contacto: document.getElementById('pc_telefono').value,
+        telefono_urgencias: document.getElementById('pc_urgencias').value,
+        email_contacto: document.getElementById('pc_email').value,
+        direccion_institucional: document.getElementById('pc_direccion').value,
+        footer_descripcion: document.getElementById('pc_footer_desc').value,
+        footer_creditos: document.getElementById('pc_footer_cred').value,
+        unidades_derivacion: document.getElementById('pc_unidades').value,
+        portal_embed_url: document.getElementById('pc_embed_url').value,
+        color_primario: document.getElementById('pc_color_primario').value,
+        color_secundario: document.getElementById('pc_color_secundario').value,
+        color_acento: document.getElementById('pc_color_acento').value,
+        mostrar_accesos_demo: document.getElementById('pc_mostrar_demo').checked,
+        ocultar_chrome_en_embed: document.getElementById('pc_ocultar_chrome').checked,
+        aviso_activo: document.getElementById('pc_aviso_activo').checked,
+        aviso_tipo: document.getElementById('pc_aviso_tipo').value,
+        aviso_titulo: document.getElementById('pc_aviso_titulo').value,
+        aviso_texto: document.getElementById('pc_aviso_texto').value,
+        tipologias_oirs,
+        dimensiones_encuesta,
+        plantillas_respuesta,
+        comunicados_portal,
+        faqs_portal,
+        detalle_centros
+      };
     }
 
     async function handleGuardarPortalConfig(e) {
       e.preventDefault();
+      const payload = recolectarPayloadPortalAdmin();
       const res = await apiFetch('/api/admin/portal-config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-        body: JSON.stringify({
-          institucion_nombre: document.getElementById('pc_inst_nombre').value,
-          institucion_subtitulo: document.getElementById('pc_inst_sub').value,
-          hero_titulo: document.getElementById('pc_hero_titulo').value,
-          hero_descripcion: document.getElementById('pc_hero_desc').value,
-          telefono_contacto: document.getElementById('pc_telefono').value,
-          email_contacto: document.getElementById('pc_email').value,
-          direccion_institucional: document.getElementById('pc_direccion').value,
-          unidades_derivacion: document.getElementById('pc_unidades').value
-        })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
-      mostrarToast(res.ok ? 'Portal actualizado' : 'Error', data.mensaje || data.error, res.ok ? 'success' : 'danger');
-      if (res.ok && data.portal_config) aplicarPortalConfig(data.portal_config);
+      mostrarToast(res.ok ? 'Portal autoadministrado guardado' : 'Error', data.mensaje || data.error, res.ok ? 'success' : 'danger');
+      if (res.ok && data.portal_config) {
+        aplicarPortalConfig(data.portal_config);
+        poblarFormularioPortalAdmin(data.portal_config, establecimientosCache);
+      }
+    }
+
+    function handleResetPortalConfig() {
+      pedirConfirmacionLimpiar('¿Restaurar todos los textos, colores, preguntas de encuesta, comunicados y plantillas a sus valores institucionales originales?', async () => {
+        const res = await apiFetch('/api/admin/portal-config/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+          body: '{}'
+        });
+        const data = await res.json();
+        mostrarToast(res.ok ? 'Portal restaurado' : 'Error', data.mensaje || data.error, res.ok ? 'success' : 'danger');
+        if (res.ok && data.portal_config) {
+          aplicarPortalConfig(data.portal_config);
+          poblarFormularioPortalAdmin(data.portal_config, establecimientosCache);
+        }
+      });
+    }
+
+    function exportarPortalConfigJson() {
+      const payload = recolectarPayloadPortalAdmin();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `oirs_portal_config_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      mostrarToast('Respaldo JSON descargado', 'Puedes reimportar este archivo en cualquier momento.', 'success');
+    }
+
+    function importarPortalConfigJson(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          poblarFormularioPortalAdmin(parsed, establecimientosCache);
+          mostrarToast('Configuración cargada en pantalla', 'Revisa los datos y presiona "Guardar Toda la Autoadministración del Portal" para aplicarlos.', 'info');
+        } catch {
+          mostrarToast('Archivo inválido', 'El archivo seleccionado no es un JSON de configuración válido.', 'danger');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
     }
 
     async function eliminarFeriadoAdmin(id, fecha) {
@@ -2672,10 +3367,21 @@
       cargarBandeja();
     }
 
+    function aplicarPlantillaGestion(indexStr) {
+      if (indexStr === '') return;
+      const tpl = plantillasRespuestaCache[Number(indexStr)];
+      if (tpl && tpl.contenido) {
+        document.getElementById('gestRespuestaTexto').value = tpl.contenido;
+        mostrarToast('Plantilla insertada', `Se aplicó: "${tpl.titulo}". Puedes ajustarla antes de enviar.`, 'info');
+      }
+    }
+
     function openModalGestion(id, folio, desc) {
       idFolioEnGestion = id;
       document.getElementById('modalFolioBadge').textContent = folio;
       document.getElementById('gestResumen').textContent = desc;
+      const selPl = document.getElementById('gestPlantillaSelect');
+      if (selPl) selPl.value = '';
       document.getElementById('modalGestion').classList.remove('hidden');
     }
 

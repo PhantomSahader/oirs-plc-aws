@@ -344,6 +344,17 @@ class OirsController
                 return $this->crearFeriadoAdmin($body, $user);
             }
 
+            // POST /api/admin/feriados/actualizar (Editar feriado — exclusivo ADMIN)
+            if ($method === 'POST' && $path === '/api/admin/feriados/actualizar') {
+                if (!RbacService::esAdmin($user)) {
+                    return ['status' => 403, 'data' => ['error' => 'Acceso denegado: exclusivo Administrador General.']];
+                }
+                if (!AuthService::validarCsrfToken($csrfHeader)) {
+                    return ['status' => 403, 'data' => ['error' => 'Token anti-CSRF inválido o ausente.']];
+                }
+                return $this->actualizarFeriadoAdmin($body, $user);
+            }
+
             // GET /api/admin/establecimientos
             if ($method === 'GET' && $path === '/api/admin/establecimientos') {
                 if (!RbacService::puedeVerAuditoria($user)) {
@@ -386,6 +397,28 @@ class OirsController
                 return $this->guardarPortalConfigAdmin($body, $user);
             }
 
+            // POST /api/admin/portal-config/reset (Restaurar portal_config.json a valores de fábrica — exclusivo ADMIN)
+            if ($method === 'POST' && $path === '/api/admin/portal-config/reset') {
+                if (!RbacService::esAdmin($user)) {
+                    return ['status' => 403, 'data' => ['error' => 'Acceso denegado: exclusivo Administrador General.']];
+                }
+                if (!AuthService::validarCsrfToken($csrfHeader)) {
+                    return ['status' => 403, 'data' => ['error' => 'Token anti-CSRF inválido o ausente.']];
+                }
+                return $this->restaurarPortalConfigAdmin($user);
+            }
+
+            // POST /api/admin/config/reset (Restaurar config_global.json a valores de fábrica — exclusivo ADMIN)
+            if ($method === 'POST' && $path === '/api/admin/config/reset') {
+                if (!RbacService::esAdmin($user)) {
+                    return ['status' => 403, 'data' => ['error' => 'Acceso denegado: exclusivo Administrador General.']];
+                }
+                if (!AuthService::validarCsrfToken($csrfHeader)) {
+                    return ['status' => 403, 'data' => ['error' => 'Token anti-CSRF inválido o ausente.']];
+                }
+                return $this->restaurarConfigGlobalAdmin($user);
+            }
+
             // DELETE /api/admin/feriados?id=X (Eliminar feriado — exclusivo ADMIN)
             if ($method === 'DELETE' && $path === '/api/admin/feriados') {
                 if (!RbacService::esAdmin($user)) {
@@ -414,12 +447,24 @@ class OirsController
         }
     }
 
+    private function esTipologiaActiva(string $tipo): bool
+    {
+        $pc = $this->jsonStore->obtenerPortalConfig();
+        $tips = is_array($pc['tipologias_oirs'] ?? null) ? $pc['tipologias_oirs'] : [];
+        foreach ($tips as $t) {
+            if (is_array($t) && strtoupper((string) ($t['codigo'] ?? '')) === $tipo) {
+                return !empty($t['activa']);
+            }
+        }
+        return true;
+    }
+
     private function registrarSolicitudWeb(array $body): array
     {
         $tipo = strtoupper(self::sanitizeText($body['tipo_solicitud'] ?? '', 20));
         $validTipos = ['RECLAMO', 'CONSULTA', 'SUGERENCIA', 'SOLICITUD', 'FELICITACION'];
-        if (!in_array($tipo, $validTipos, true)) {
-            return ['status' => 400, 'data' => ['error' => 'Tipología de solicitud inválida.']];
+        if (!in_array($tipo, $validTipos, true) || !$this->esTipologiaActiva($tipo)) {
+            return ['status' => 400, 'data' => ['error' => 'Tipología de solicitud inválida o deshabilitada por administración.']];
         }
 
         $runRaw = (string) ($body['run_solicitante'] ?? '');
@@ -583,8 +628,8 @@ class OirsController
         $run = ValidadorRun::normalizar($runRaw);
         $tipo = strtoupper(self::sanitizeText($body['tipo_solicitud'] ?? 'RECLAMO', 20));
         $validTipos = ['RECLAMO', 'CONSULTA', 'SUGERENCIA', 'SOLICITUD', 'FELICITACION'];
-        if (!in_array($tipo, $validTipos, true)) {
-            return ['status' => 400, 'data' => ['error' => 'Tipología de solicitud inválida.']];
+        if (!in_array($tipo, $validTipos, true) || !$this->esTipologiaActiva($tipo)) {
+            return ['status' => 400, 'data' => ['error' => 'Tipología de solicitud inválida o deshabilitada por administración.']];
         }
         $nombres = self::sanitizeText($body['nombres_solicitante'] ?? 'Usuario Mesón', 100);
         $desc = self::sanitizeText($body['descripcion_caso'] ?? '', 2000);
@@ -811,6 +856,43 @@ class OirsController
         return ['status' => 201, 'data' => ['mensaje' => "Feriado {$fecha} ({$glosa}) agregado correctamente."]];
     }
 
+    private function actualizarFeriadoAdmin(array $body, array $user): array
+    {
+        $idFeriado = (int) ($body['id_feriado'] ?? 0);
+        $fecha = trim((string) ($body['fecha'] ?? ''));
+        $glosa = self::sanitizeText($body['glosa'] ?? '', 120);
+        $irr = !empty($body['irrenunciable']) ? 1 : 0;
+
+        if ($idFeriado <= 0
+            || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $fecha, $partes)
+            || !checkdate((int) $partes[2], (int) $partes[3], (int) $partes[1])
+            || $glosa === '') {
+            return ['status' => 400, 'data' => ['error' => 'Datos de feriado inválidos (verifique ID, fecha AAAA-MM-DD y descripción).']];
+        }
+
+        $stmt = $this->pdo->prepare('SELECT id_feriado, fecha, glosa, irrenunciable FROM wp_feriados WHERE id_feriado = :id');
+        $stmt->execute([':id' => $idFeriado]);
+        $antes = $stmt->fetch();
+        if (!$antes) {
+            return ['status' => 404, 'data' => ['error' => 'Feriado no encontrado.']];
+        }
+
+        $dup = $this->pdo->prepare('SELECT COUNT(*) FROM wp_feriados WHERE fecha = :f AND id_feriado <> :id');
+        $dup->execute([':f' => $fecha, ':id' => $idFeriado]);
+        if ((int) $dup->fetchColumn() > 0) {
+            return ['status' => 409, 'data' => ['error' => 'Ya existe otro feriado registrado en esa fecha.']];
+        }
+
+        $this->pdo->prepare('UPDATE wp_feriados SET fecha = :f, glosa = :g, irrenunciable = :i WHERE id_feriado = :id')
+            ->execute([':f' => $fecha, ':g' => $glosa, ':i' => $irr, ':id' => $idFeriado]);
+
+        $this->jsonStore->registrarAuditoria((int) $user['ID'], (string) $user['rol_sistema'], 'ADMIN_EDITAR_FERIADO', null, [
+            'antes' => $antes,
+            'despues' => ['id_feriado' => $idFeriado, 'fecha' => $fecha, 'glosa' => $glosa, 'irrenunciable' => $irr],
+        ]);
+        return ['status' => 200, 'data' => ['mensaje' => "Feriado {$fecha} actualizado correctamente."]];
+    }
+
     private function eliminarFeriadoAdmin(int $idFeriado, array $user): array
     {
         if ($idFeriado <= 0) {
@@ -954,15 +1036,43 @@ class OirsController
 
         $encuestas = $this->jsonStore->listarEncuestas();
         $resumenEncuestas = [];
+        $acumDimensiones = [];
         foreach ($encuestas as $e) {
             $est = self::normalizarClaveCentro((string) ($e['id_establecimiento'] ?? 'OTRO'));
-            $vals = array_values($e['evaluacion'] ?? [5]);
+            $evalArr = is_array($e['evaluacion'] ?? null) ? $e['evaluacion'] : [];
+            $vals = array_values($evalArr ?: [5]);
             $prom = count($vals) > 0 ? array_sum($vals) / count($vals) : 5;
             if (!isset($resumenEncuestas[$est])) {
                 $resumenEncuestas[$est] = ['votos' => 0, 'suma' => 0.0];
             }
             $resumenEncuestas[$est]['votos']++;
             $resumenEncuestas[$est]['suma'] += $prom;
+
+            foreach ($evalArr as $dimKey => $score) {
+                $k = (string) $dimKey;
+                if (!isset($acumDimensiones[$k])) {
+                    $acumDimensiones[$k] = ['votos' => 0, 'suma' => 0.0];
+                }
+                $acumDimensiones[$k]['votos']++;
+                $acumDimensiones[$k]['suma'] += (float) $score;
+            }
+        }
+
+        $portalCfgRep = $this->jsonStore->obtenerPortalConfig();
+        $dimTitulos = [];
+        foreach (($portalCfgRep['dimensiones_encuesta'] ?? []) as $dCfg) {
+            if (is_array($dCfg) && !empty($dCfg['clave'])) {
+                $dimTitulos[(string) $dCfg['clave']] = (string) ($dCfg['titulo'] ?? $dCfg['clave']);
+            }
+        }
+        $promedioPorDimension = [];
+        foreach ($acumDimensiones as $k => $st) {
+            $promedioPorDimension[] = [
+                'clave' => $k,
+                'titulo' => $dimTitulos[$k] ?? ucwords(str_replace('_', ' ', $k)),
+                'votos' => $st['votos'],
+                'promedio' => $st['votos'] > 0 ? round($st['suma'] / $st['votos'], 2) : null,
+            ];
         }
 
         $indicadores = array_map(function (array $c) use ($resumenEncuestas) {
@@ -1078,6 +1188,7 @@ class OirsController
                     'por_establecimiento' => array_values($porCentro),
                 ],
                 'total_encuestas_json' => count($encuestas),
+                'promedio_por_dimension' => $promedioPorDimension,
                 'integridad_bitacora_sha256' => $this->jsonStore->verificarCadenaAuditoria(),
             ],
         ];
@@ -1148,6 +1259,50 @@ class OirsController
             'data' => [
                 'mensaje' => 'Personalización del portal guardada y auditada con SHA-256.',
                 'portal_config' => $despues,
+            ],
+        ];
+    }
+
+    private function restaurarPortalConfigAdmin(array $user): array
+    {
+        $antes = $this->jsonStore->obtenerPortalConfig();
+        $despues = $this->jsonStore->restaurarPortalConfigDefaults();
+
+        $this->jsonStore->registrarAuditoria(
+            (int) $user['ID'],
+            (string) $user['rol_sistema'],
+            'ADMIN_RESET_PORTAL_CONFIG',
+            null,
+            ['antes' => $antes, 'despues' => $despues]
+        );
+
+        return [
+            'status' => 200,
+            'data' => [
+                'mensaje' => 'Portal restaurado a valores institucionales de fábrica y auditado con SHA-256.',
+                'portal_config' => $despues,
+            ],
+        ];
+    }
+
+    private function restaurarConfigGlobalAdmin(array $user): array
+    {
+        $antes = $this->jsonStore->obtenerConfigGlobal();
+        $despues = $this->jsonStore->restaurarConfigGlobalDefaults();
+
+        $this->jsonStore->registrarAuditoria(
+            (int) $user['ID'],
+            (string) $user['rol_sistema'],
+            'ADMIN_RESET_CONFIG_GLOBAL',
+            null,
+            ['antes' => $antes, 'despues' => $despues]
+        );
+
+        return [
+            'status' => 200,
+            'data' => [
+                'mensaje' => 'Parámetros globales restaurados a valores de fábrica y auditados con SHA-256.',
+                'config' => $despues,
             ],
         ];
     }

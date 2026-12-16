@@ -8,37 +8,46 @@ if (!defined('ABSPATH')) {
 
 function dsm_oirs_render_admin_page(): void
 {
-    if (!current_user_can('dsm_acceder_panel') && !current_user_can('manage_options')) {
-        wp_die('Su perfil (Editor de Noticias WordPress) administra únicamente Entradas y Páginas, sin acceso a expedientes OIRS (Ley N.° 19.628).');
+    $puedePanelOirs = current_user_can('dsm_acceder_panel') || current_user_can('manage_options');
+    $puedeComunicaciones = current_user_can('dsm_editar_comunicaciones') || current_user_can('manage_options');
+    if (!$puedePanelOirs && !$puedeComunicaciones) {
+        wp_die('Su perfil no cuenta con permisos para acceder al panel OIRS Salud Padre Las Casas.');
     }
     $ctx = dsm_oirs_get_wp_staff_context();
     $rol = $ctx['rol_sistema'];
-    if ($rol === 'WP_EDITOR') {
-        wp_die('Su perfil (Editor de Noticias WordPress) administra únicamente Entradas y Páginas, sin acceso a expedientes OIRS (Ley N.° 19.628).');
-    }
+    $esEditorComunicaciones = ($rol === 'WP_EDITOR');
     $esAdmin = ($rol === 'ADMIN');
     $esComunal = in_array($rol, ['ADMIN', 'COMUNAL_OIRS'], true);
     $esSoloLectura = ($rol === 'DIRECCION');
 
-    $tab = sanitize_key((string) ($_GET['tab'] ?? 'bandeja'));
-    $tabsDisponibles = [
-        'bandeja' => 'Bandeja y Mesón OIRS',
-    ];
-    if ($esComunal) {
-        $tabsDisponibles['reportes'] = 'Reportes y Encuestas';
-    }
-    if ($esAdmin) {
-        $tabsDisponibles['centros'] = 'Establecimientos';
-        $tabsDisponibles['feriados'] = 'Feriados Legales';
-        $tabsDisponibles['usuarios'] = 'Usuarios y Roles';
-        $tabsDisponibles['portal'] = 'Personalización Portal';
-        $tabsDisponibles['config'] = 'Parámetros Globales';
-    }
-    if ($esComunal) {
-        $tabsDisponibles['logs'] = 'Auditoría SHA-256';
+    $defaultTab = $esEditorComunicaciones ? 'comunicaciones' : 'bandeja';
+    $tab = sanitize_key((string) ($_GET['tab'] ?? $defaultTab));
+
+    if ($esEditorComunicaciones) {
+        $tabsDisponibles = [
+            'comunicaciones' => 'Comunicaciones, Banner y FAQ (Sin PII)',
+        ];
+    } else {
+        $tabsDisponibles = [
+            'bandeja' => 'Bandeja y Mesón OIRS',
+        ];
+        if ($esComunal) {
+            $tabsDisponibles['reportes'] = 'Reportes y Encuestas';
+        }
+        if ($esAdmin) {
+            $tabsDisponibles['centros'] = 'Establecimientos';
+            $tabsDisponibles['feriados'] = 'Feriados Legales';
+            $tabsDisponibles['usuarios'] = 'Usuarios y Roles';
+            $tabsDisponibles['portal'] = 'Autoadministración Portal';
+            $tabsDisponibles['comunicaciones'] = 'Banner, Noticias y FAQ';
+            $tabsDisponibles['config'] = 'Parámetros Globales';
+        }
+        if ($esComunal) {
+            $tabsDisponibles['logs'] = 'Auditoría SHA-256';
+        }
     }
     if (!isset($tabsDisponibles[$tab])) {
-        $tab = 'bandeja';
+        $tab = $defaultTab;
     }
 
     $msg = sanitize_text_field((string) ($_GET['dsm_msg'] ?? ''));
@@ -47,12 +56,16 @@ function dsm_oirs_render_admin_page(): void
     ?>
     <div class="wrap">
         <h1 style="display:flex;align-items:center;gap:10px;">
-            <span>OIRS Salud Padre Las Casas — Centro de Control Total</span>
+            <span>OIRS Salud Padre Las Casas — Centro Autoadministrable v2.1</span>
             <span style="font-size:12px;background:#e0f2fe;color:#09579c;padding:3px 10px;border-radius:999px;font-weight:700;">
                 <?php echo esc_html($rol . ($rol === 'LOCAL_OIRS' || $rol === 'DIRECCION' ? ' • ' . $ctx['nombre_centro'] : ' • Red Comunal')); ?>
             </span>
         </h1>
-        <p>Administra expedientes OIRS, centros de salud, feriados, usuarios RBAC, textos del portal ciudadano y bitácora SHA-256 directamente desde WordPress.</p>
+        <?php if ($esEditorComunicaciones): ?>
+            <p>Perfil <strong>Comunicaciones DSM (WP_EDITOR)</strong>: autoadministra banner sanitario, comunicados ciudadanos y preguntas frecuentes del portal OIRS sin acceso a expedientes nominales ni RUTs (Ley N.° 19.628).</p>
+        <?php else: ?>
+            <p>Centro de control autoadministrable: gestiona expedientes OIRS, centros, feriados, usuarios RBAC, colores, tipologías, preguntas de encuesta, plantillas de respuesta, noticias, FAQ y bitácora SHA-256 desde WordPress.</p>
+        <?php endif; ?>
 
         <?php if ($msg !== ''): ?>
             <div class="notice notice-success is-dismissible"><p><strong><?php echo esc_html($msg); ?></strong></p></div>
@@ -60,7 +73,7 @@ function dsm_oirs_render_admin_page(): void
         <?php if ($err !== ''): ?>
             <div class="notice notice-error is-dismissible"><p><strong><?php echo esc_html($err); ?></strong></p></div>
         <?php endif; ?>
-        <?php if (!$tablasOk): ?>
+        <?php if (!$tablasOk && !$esEditorComunicaciones): ?>
             <div class="notice notice-warning"><p><strong>Atención:</strong> Aún no se han creado las tablas OIRS (<code>wp_oirs_folios</code>, <code>wp_establecimientos</code>, etc.) en esta base de datos. Ejecuta <code>php database/seed.php</code> dentro de <code>dsm-oirs-app/</code>.</p></div>
         <?php endif; ?>
 
@@ -74,7 +87,7 @@ function dsm_oirs_render_admin_page(): void
         </nav>
 
         <?php
-        if ($tab === 'bandeja' && $tablasOk) {
+        if ($tab === 'bandeja' && !$esEditorComunicaciones && $tablasOk) {
             dsm_oirs_render_tab_bandeja($ctx, $esComunal, $esSoloLectura);
         } elseif ($tab === 'reportes' && $esComunal && $tablasOk) {
             dsm_oirs_render_tab_reportes();
@@ -86,6 +99,8 @@ function dsm_oirs_render_admin_page(): void
             dsm_oirs_render_tab_usuarios();
         } elseif ($tab === 'portal' && $esAdmin) {
             dsm_oirs_render_tab_portal();
+        } elseif ($tab === 'comunicaciones' && ($esAdmin || $esEditorComunicaciones)) {
+            dsm_oirs_render_tab_comunicaciones();
         } elseif ($tab === 'config' && $esAdmin) {
             dsm_oirs_render_tab_config();
         } elseif ($tab === 'logs' && $esComunal) {
@@ -105,6 +120,14 @@ function dsm_oirs_render_tab_bandeja(array $ctx, bool $esComunal, bool $esSoloLe
     $cfg = dsm_oirs_get_config_global();
     $pc = dsm_oirs_get_portal_config();
     $unidades = (array) ($pc['unidades_derivacion'] ?? ['SOME', 'Farmacia', 'Dirección Médica']);
+    $plantillas = (array) ($pc['plantillas_respuesta'] ?? []);
+    $tipologiasActivas = array_values(array_filter(
+        (array) ($pc['tipologias_oirs'] ?? []),
+        static fn($t) => is_array($t) && !empty($t['activa'])
+    ));
+    if (empty($tipologiasActivas)) {
+        $tipologiasActivas = [['codigo' => 'RECLAMO', 'etiqueta' => 'Reclamo', 'activa' => true]];
+    }
 
     $sql = "SELECT f.*, e.nombre_centro FROM {$tFol} f INNER JOIN {$tEst} e ON e.id_establecimiento = f.id_establecimiento";
     if (!$esComunal) {
@@ -174,8 +197,9 @@ function dsm_oirs_render_tab_bandeja(array $ctx, bool $esComunal, bool $esSoloLe
             <div><label><strong>Nombre Completo *</strong></label><br><input type="text" name="nombres_solicitante" required placeholder="Rosa Millapán" class="regular-text" style="width:100%;"></div>
             <div><label><strong>Tipo *</strong></label><br>
                 <select name="tipo_solicitud" style="width:100%;">
-                    <option value="RECLAMO">RECLAMO</option><option value="CONSULTA">CONSULTA</option>
-                    <option value="SUGERENCIA">SUGERENCIA</option><option value="SOLICITUD">SOLICITUD</option><option value="FELICITACION">FELICITACION</option>
+                    <?php foreach ($tipologiasActivas as $tp): ?>
+                        <option value="<?php echo esc_attr((string) $tp['codigo']); ?>"><?php echo esc_html((string) ($tp['etiqueta'] ?? $tp['codigo'])); ?></option>
+                    <?php endforeach; ?>
                 </select>
             </div>
             <?php if ($esComunal): ?>
@@ -274,6 +298,14 @@ function dsm_oirs_render_tab_bandeja(array $ctx, bool $esComunal, bool $esSoloLe
                                 <input type="hidden" name="action" value="dsm_oirs_cerrar">
                                 <input type="hidden" name="id_folio" value="<?php echo esc_attr((string) $r['id_folio']); ?>">
                                 <?php wp_nonce_field('dsm_oirs_wp_action'); ?>
+                                <?php if (!empty($plantillas)): ?>
+                                    <select onchange="if(this.value!==''){this.form.resolucion_formal.value=this.value;}" style="width:100%;font-size:11px;margin-bottom:4px;background:#f0f9ff;color:#09579C;font-weight:600;">
+                                        <option value="">⚡ Insertar plantilla oficial...</option>
+                                        <?php foreach ($plantillas as $pl): if (!is_array($pl)) continue; ?>
+                                            <option value="<?php echo esc_attr((string) ($pl['contenido'] ?? '')); ?>"><?php echo esc_html((string) ($pl['titulo'] ?? 'Plantilla')); ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                <?php endif; ?>
                                 <textarea name="resolucion_formal" rows="2" required placeholder="Respuesta formal institucional..." style="width:100%;font-size:11px;"></textarea>
                                 <button type="submit" class="button button-primary button-small" style="margin-top:4px;">Enviar Respuesta y Cerrar</button>
                             </form>
@@ -423,9 +455,10 @@ function dsm_oirs_render_tab_feriados(): void
 {
     global $wpdb;
     $feriados = $wpdb->get_results("SELECT * FROM {$wpdb->prefix}feriados ORDER BY fecha ASC", ARRAY_A);
+    $actionUrl = esc_url(admin_url('admin-post.php'));
     ?>
     <h2>Mantenedor de Feriados Legales (<code>wp_feriados</code>)</h2>
-    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;padding:12px;border:1px solid #cbd5e1;margin-bottom:16px;">
+    <form method="post" action="<?php echo $actionUrl; ?>" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;padding:12px;border:1px solid #cbd5e1;margin-bottom:16px;">
         <input type="hidden" name="action" value="dsm_oirs_crear_feriado">
         <?php wp_nonce_field('dsm_oirs_wp_action'); ?>
         <input type="date" name="fecha" required>
@@ -433,16 +466,24 @@ function dsm_oirs_render_tab_feriados(): void
         <label><input type="checkbox" name="irrenunciable" value="1"> Irrenunciable</label>
         <button type="submit" class="button button-primary">+ Agregar Feriado</button>
     </form>
+    <?php foreach ($feriados as $f): $fid = 'dsm-fer-edit-' . (int) $f['id_feriado']; ?>
+        <form id="<?php echo esc_attr($fid); ?>" method="post" action="<?php echo $actionUrl; ?>">
+            <input type="hidden" name="action" value="dsm_oirs_actualizar_feriado">
+            <input type="hidden" name="id_feriado" value="<?php echo esc_attr((string) $f['id_feriado']); ?>">
+            <?php wp_nonce_field('dsm_oirs_wp_action'); ?>
+        </form>
+    <?php endforeach; ?>
     <table class="widefat striped">
-        <thead><tr><th>Fecha</th><th>Glosa</th><th>Tipo</th><th>Acción</th></tr></thead>
+        <thead><tr><th>Fecha</th><th>Glosa</th><th>Irrenunciable</th><th>Acciones</th></tr></thead>
         <tbody>
-        <?php foreach ($feriados as $f): ?>
+        <?php foreach ($feriados as $f): $fid = 'dsm-fer-edit-' . (int) $f['id_feriado']; ?>
             <tr>
-                <td><code><?php echo esc_html($f['fecha']); ?></code></td>
-                <td><?php echo esc_html($f['glosa']); ?></td>
-                <td><?php echo (int) $f['irrenunciable'] === 1 ? 'Irrenunciable' : 'Legal'; ?></td>
-                <td>
-                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <td><input form="<?php echo esc_attr($fid); ?>" type="date" name="fecha" value="<?php echo esc_attr($f['fecha']); ?>" required></td>
+                <td><input form="<?php echo esc_attr($fid); ?>" type="text" name="glosa" value="<?php echo esc_attr($f['glosa']); ?>" class="regular-text" required></td>
+                <td><label><input form="<?php echo esc_attr($fid); ?>" type="checkbox" name="irrenunciable" value="1" <?php checked((int) $f['irrenunciable'], 1); ?>> Sí</label></td>
+                <td style="display:flex;gap:8px;align-items:center;">
+                    <button form="<?php echo esc_attr($fid); ?>" type="submit" class="button button-primary button-small">Guardar</button>
+                    <form method="post" action="<?php echo $actionUrl; ?>" style="margin:0;">
                         <input type="hidden" name="action" value="dsm_oirs_eliminar_feriado">
                         <input type="hidden" name="id_feriado" value="<?php echo esc_attr((string) $f['id_feriado']); ?>">
                         <?php wp_nonce_field('dsm_oirs_wp_action'); ?>
@@ -528,12 +569,30 @@ function dsm_oirs_render_tab_usuarios(): void
 
 function dsm_oirs_render_tab_portal(): void
 {
+    global $wpdb;
     $pc = dsm_oirs_get_portal_config();
+    $centros = dsm_oirs_tablas_listado_existe()
+        ? (array) $wpdb->get_results("SELECT nombre_centro FROM {$wpdb->prefix}establecimientos WHERE activo = 1 ORDER BY id_establecimiento ASC", ARRAY_A)
+        : [];
+    $tipologias = (array) ($pc['tipologias_oirs'] ?? []);
+    $dimensiones = (array) ($pc['dimensiones_encuesta'] ?? []);
+    $plantillas = (array) ($pc['plantillas_respuesta'] ?? []);
+    $detalleCentros = (array) ($pc['detalle_centros'] ?? []);
     ?>
-    <h2>Editar Textos, Identidad, Contacto y Shortcodes del Portal Ciudadano</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <h2 style="margin:0;">Autoadministración Total del Portal OIRS, Encuestas, Plantillas e Identidad Visual</h2>
+        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" onsubmit="return confirm('¿Restaurar todo el portal OIRS a sus valores institucionales originales?');">
+            <input type="hidden" name="action" value="dsm_oirs_reset_portal">
+            <?php wp_nonce_field('dsm_oirs_wp_action'); ?>
+            <button type="submit" class="button">↺ Restaurar Valores de Fábrica</button>
+        </form>
+    </div>
+
     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="background:#fff;padding:18px;border:1px solid #cbd5e1;">
         <input type="hidden" name="action" value="dsm_oirs_guardar_portal">
         <?php wp_nonce_field('dsm_oirs_wp_action'); ?>
+
+        <h3>1. Textos Institucionales, Contacto y Paleta Visual</h3>
         <table class="form-table">
             <tr><th><label>Nombre Institucional</label></th><td><input type="text" name="institucion_nombre" value="<?php echo esc_attr($pc['institucion_nombre']); ?>" class="regular-text" required></td></tr>
             <tr><th><label>Subtítulo Institucional</label></th><td><input type="text" name="institucion_subtitulo" value="<?php echo esc_attr($pc['institucion_subtitulo']); ?>" class="regular-text" required></td></tr>
@@ -541,7 +600,7 @@ function dsm_oirs_render_tab_portal(): void
             <tr><th><label>Saludo Barra Superior</label></th><td><input type="text" name="barra_saludo" value="<?php echo esc_attr($pc['barra_saludo']); ?>" class="large-text" required></td></tr>
             <tr><th><label>Etiqueta Hero</label></th><td><input type="text" name="hero_badge" value="<?php echo esc_attr($pc['hero_badge']); ?>" class="regular-text" required></td></tr>
             <tr><th><label>Título Principal (Hero)</label></th><td><input type="text" name="hero_titulo" value="<?php echo esc_attr($pc['hero_titulo']); ?>" class="large-text" required></td></tr>
-            <tr><th><label>Descripción Principal (Hero)</label></th><td><textarea name="hero_descripcion" rows="3" class="large-text" required><?php echo esc_textarea($pc['hero_descripcion']); ?></textarea></td></tr>
+            <tr><th><label>Descripción Principal (Hero)</label></th><td><textarea name="hero_descripcion" rows="2" class="large-text" required><?php echo esc_textarea($pc['hero_descripcion']); ?></textarea></td></tr>
             <tr><th><label>Título Encuesta</label></th><td><input type="text" name="encuesta_titulo" value="<?php echo esc_attr($pc['encuesta_titulo']); ?>" class="large-text" required></td></tr>
             <tr><th><label>Subtítulo Encuesta</label></th><td><textarea name="encuesta_subtitulo" rows="2" class="large-text" required><?php echo esc_textarea($pc['encuesta_subtitulo']); ?></textarea></td></tr>
             <tr><th><label>Teléfono Salud Municipal</label></th><td><input type="text" name="telefono_contacto" value="<?php echo esc_attr($pc['telefono_contacto']); ?>" class="regular-text" required></td></tr>
@@ -550,16 +609,175 @@ function dsm_oirs_render_tab_portal(): void
             <tr><th><label>Dirección Municipal</label></th><td><input type="text" name="direccion_institucional" value="<?php echo esc_attr($pc['direccion_institucional']); ?>" class="large-text" required></td></tr>
             <tr><th><label>Descripción Footer</label></th><td><textarea name="footer_descripcion" rows="2" class="large-text" required><?php echo esc_textarea($pc['footer_descripcion']); ?></textarea></td></tr>
             <tr><th><label>Créditos Footer</label></th><td><input type="text" name="footer_creditos" value="<?php echo esc_attr($pc['footer_creditos']); ?>" class="large-text" required></td></tr>
-            <tr><th><label>Áreas / Unidades de Derivación</label></th><td><input type="text" name="unidades_derivacion" value="<?php echo esc_attr(implode(', ', (array) $pc['unidades_derivacion'])); ?>" class="large-text" required><p class="description">Separadas por coma (ej: SOME, Farmacia, Atención Médica, Dental, Urgencias SAR, Dirección Médica).</p></td></tr>
-            <tr><th><label>URL Base Portal Embebido</label></th><td><input type="text" name="portal_embed_url" value="<?php echo esc_attr($pc['portal_embed_url']); ?>" class="regular-text" placeholder="Vacío = automático (/oirs/ en AWS o :8080 local)"><p class="description">URL resuelta actualmente: <code><?php echo esc_html(dsm_oirs_resolve_portal_url()); ?></code></p></td></tr>
-            <tr><th><label>Modo Embebido Limpio</label></th><td><label><input type="checkbox" name="ocultar_chrome_en_embed" value="1" <?php checked(!empty($pc['ocultar_chrome_en_embed'])); ?>> Ocultar barra superior y footer dentro del iframe de WordPress</label></td></tr>
+            <tr><th><label>Áreas / Unidades de Derivación</label></th><td><input type="text" name="unidades_derivacion" value="<?php echo esc_attr(implode(', ', (array) $pc['unidades_derivacion'])); ?>" class="large-text" required></td></tr>
+            <tr>
+                <th><label>Paleta Institucional (Hex)</label></th>
+                <td style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
+                    <label>Primario: <input type="color" name="color_primario" value="<?php echo esc_attr((string) ($pc['color_primario'] ?? '#0063B9')); ?>"></label>
+                    <label>Secundario: <input type="color" name="color_secundario" value="<?php echo esc_attr((string) ($pc['color_secundario'] ?? '#09579C')); ?>"></label>
+                    <label>Acento: <input type="color" name="color_acento" value="<?php echo esc_attr((string) ($pc['color_acento'] ?? '#C41E3A')); ?>"></label>
+                </td>
+            </tr>
+            <tr>
+                <th><label>Modo Producción / Embebido</label></th>
+                <td>
+                    <label style="margin-right:18px;"><input type="checkbox" name="mostrar_accesos_demo" value="1" <?php checked(!empty($pc['mostrar_accesos_demo'])); ?>> Mostrar botones de ejemplo / acceso rápido demo</label>
+                    <label><input type="checkbox" name="ocultar_chrome_en_embed" value="1" <?php checked(!empty($pc['ocultar_chrome_en_embed'])); ?>> Ocultar barra superior y footer dentro del iframe</label>
+                    <div style="margin-top:8px;">URL Base Portal Embebido: <input type="text" name="portal_embed_url" value="<?php echo esc_attr($pc['portal_embed_url']); ?>" class="regular-text" placeholder="/oirs/"> (Actual: <code><?php echo esc_html(dsm_oirs_resolve_portal_url()); ?></code>)</div>
+                </td>
+            </tr>
         </table>
-        <p><button type="submit" class="button button-primary">Guardar Personalización del Portal</button></p>
+
+        <hr>
+        <h3>2. Tipologías de Solicitud OIRS Habilitadas</h3>
+        <table class="widefat striped" style="max-width:780px;margin-bottom:16px;">
+            <thead><tr><th>Código Interno</th><th>Etiqueta Visible al Ciudadano</th><th>Activa</th></tr></thead>
+            <tbody>
+            <?php foreach ($tipologias as $tp): if (!is_array($tp)) continue; $cod = (string) ($tp['codigo'] ?? ''); ?>
+                <tr>
+                    <td><code><?php echo esc_html($cod); ?></code></td>
+                    <td><input type="text" name="tip_etiqueta[<?php echo esc_attr($cod); ?>]" value="<?php echo esc_attr((string) ($tp['etiqueta'] ?? $cod)); ?>" class="regular-text"></td>
+                    <td><input type="checkbox" name="tip_activa[<?php echo esc_attr($cod); ?>]" value="1" <?php checked(!empty($tp['activa'])); ?>></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+
+        <hr>
+        <h3>3. Preguntas / Dimensiones de la Encuesta Anónima (1 a 5 ★ — Protegida por Ley N.° 19.628)</h3>
+        <p class="description">Puedes editar las preguntas actuales o completar la fila en blanco inferior para agregar una nueva dimensión.</p>
+        <table class="widefat striped" style="margin-bottom:16px;">
+            <thead><tr><th>Título de la Dimensión</th><th>Pregunta Descriptiva</th><th>Clave JSON</th><th>Activa</th></tr></thead>
+            <tbody>
+            <?php
+            $dimsForm = array_values($dimensiones);
+            $dimsForm[] = ['clave' => '', 'titulo' => '', 'pregunta' => '', 'activa' => true];
+            foreach ($dimsForm as $idx => $d): if (!is_array($d)) continue;
+            ?>
+                <tr>
+                    <td><input type="text" name="dim_titulo[<?php echo (int) $idx; ?>]" value="<?php echo esc_attr((string) ($d['titulo'] ?? '')); ?>" placeholder="Nueva dimensión (opcional)" style="width:100%;"></td>
+                    <td><input type="text" name="dim_pregunta[<?php echo (int) $idx; ?>]" value="<?php echo esc_attr((string) ($d['pregunta'] ?? '')); ?>" placeholder="¿Pregunta breve para el vecino?" style="width:100%;"></td>
+                    <td><input type="text" name="dim_clave[<?php echo (int) $idx; ?>]" value="<?php echo esc_attr((string) ($d['clave'] ?? '')); ?>" placeholder="auto_generada" style="width:160px;font-family:monospace;"></td>
+                    <td><input type="checkbox" name="dim_activa[<?php echo (int) $idx; ?>]" value="1" <?php checked(!empty($d['activa'])); ?>></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+
+        <hr>
+        <h3>4. Plantillas Institucionales de Respuesta Rápida OIRS</h3>
+        <p class="description">Disponibles con 1 clic al responder folios en <em>Bandeja y Mesón OIRS</em>. Deja título vacío para eliminar o llena la última fila para agregar otra.</p>
+        <table class="widefat striped" style="margin-bottom:16px;">
+            <thead><tr><th style="width:28%;">Título de la Plantilla</th><th>Texto Formal de Resolución</th></tr></thead>
+            <tbody>
+            <?php
+            $plsForm = array_values($plantillas);
+            $plsForm[] = ['titulo' => '', 'contenido' => ''];
+            foreach ($plsForm as $idx => $pl): if (!is_array($pl)) continue;
+            ?>
+                <tr>
+                    <td><input type="text" name="pl_titulo[<?php echo (int) $idx; ?>]" value="<?php echo esc_attr((string) ($pl['titulo'] ?? '')); ?>" placeholder="Título nueva plantilla..." style="width:100%;"></td>
+                    <td><textarea name="pl_contenido[<?php echo (int) $idx; ?>]" rows="2" placeholder="Texto de respuesta formal..." style="width:100%;"><?php echo esc_textarea((string) ($pl['contenido'] ?? '')); ?></textarea></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+
+        <?php if (!empty($centros)): ?>
+        <hr>
+        <h3>5. Horarios, Direcciones y Teléfonos por Establecimiento</h3>
+        <table class="widefat striped" style="margin-bottom:16px;">
+            <thead><tr><th>Establecimiento</th><th>Horario de Atención</th><th>Dirección / Sector</th><th>Teléfono</th></tr></thead>
+            <tbody>
+            <?php foreach ($centros as $c):
+                $cNom = (string) $c['nombre_centro'];
+                $det = (array) ($detalleCentros[$cNom] ?? []);
+            ?>
+                <tr>
+                    <td><strong><?php echo esc_html($cNom); ?></strong></td>
+                    <td><input type="text" name="det_centro[<?php echo esc_attr($cNom); ?>][horario]" value="<?php echo esc_attr((string) ($det['horario'] ?? '')); ?>" style="width:100%;"></td>
+                    <td><input type="text" name="det_centro[<?php echo esc_attr($cNom); ?>][direccion]" value="<?php echo esc_attr((string) ($det['direccion'] ?? '')); ?>" style="width:100%;"></td>
+                    <td><input type="text" name="det_centro[<?php echo esc_attr($cNom); ?>][telefono]" value="<?php echo esc_attr((string) ($det['telefono'] ?? '')); ?>" style="width:140px;"></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+        <?php endif; ?>
+
+        <p><button type="submit" class="button button-primary button-large">💾 Guardar Toda la Autoadministración del Portal</button></p>
     </form>
     <div style="background:#f8fafc;border:1px solid #cbd5e1;padding:12px 16px;margin-top:16px;">
         <strong>Shortcodes disponibles para páginas de WordPress:</strong>
-        <code>[dsm_oirs_portal]</code> • <code>[dsm_oirs_noticias]</code> • <code>[dsm_oirs_formulario]</code> • <code>[dsm_oirs_encuesta]</code> • <code>[dsm_oirs_seguimiento]</code> • <code>[dsm_oirs_intranet]</code>
+        <code>[dsm_oirs_portal]</code> • <code>[dsm_oirs_noticias]</code> • <code>[dsm_oirs_comunicados]</code> • <code>[dsm_oirs_faq]</code> • <code>[dsm_oirs_formulario]</code> • <code>[dsm_oirs_encuesta]</code> • <code>[dsm_oirs_seguimiento]</code> • <code>[dsm_oirs_intranet]</code>
     </div>
+    <?php
+}
+
+function dsm_oirs_render_tab_comunicaciones(): void
+{
+    $pc = dsm_oirs_get_portal_config();
+    $comunicados = array_values((array) ($pc['comunicados_portal'] ?? []));
+    $comunicados[] = ['titulo' => '', 'fecha' => date('Y-m-d'), 'categoria' => 'Salud Comunal', 'resumen' => '', 'activo' => true];
+    $faqs = array_values((array) ($pc['faqs_portal'] ?? []));
+    $faqs[] = ['pregunta' => '', 'respuesta' => '', 'activa' => true];
+    ?>
+    <h2>Comunicaciones Ciudadanas: Banner Sanitario, Noticias y Preguntas Frecuentes (Sin PII)</h2>
+    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="background:#fff;padding:18px;border:1px solid #cbd5e1;">
+        <input type="hidden" name="action" value="dsm_oirs_guardar_comunicaciones">
+        <?php wp_nonce_field('dsm_oirs_wp_comunicaciones'); ?>
+
+        <h3>1. Banner Superior de Aviso / Campaña en el Portal OIRS</h3>
+        <table class="form-table">
+            <tr>
+                <th><label>Estado y Estilo del Banner</label></th>
+                <td>
+                    <label style="margin-right:16px;"><input type="checkbox" name="aviso_activo" value="1" <?php checked(!empty($pc['aviso_activo'])); ?>> <strong>Mostrar banner activo en el portal</strong></label>
+                    <select name="aviso_tipo">
+                        <?php foreach (['info' => 'Informativo (Azul)', 'alerta' => 'Preventivo / Alerta (Ámbar)', 'urgente' => 'Urgencia Sanitaria (Rojo)', 'exito' => 'Campaña Activa (Verde)'] as $k => $lbl): ?>
+                            <option value="<?php echo esc_attr($k); ?>" <?php selected((string) ($pc['aviso_tipo'] ?? 'info'), $k); ?>><?php echo esc_html($lbl); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </td>
+            </tr>
+            <tr><th><label>Título del Aviso</label></th><td><input type="text" name="aviso_titulo" value="<?php echo esc_attr((string) ($pc['aviso_titulo'] ?? '')); ?>" class="regular-text"></td></tr>
+            <tr><th><label>Mensaje del Banner</label></th><td><textarea name="aviso_texto" rows="2" class="large-text"><?php echo esc_textarea((string) ($pc['aviso_texto'] ?? '')); ?></textarea></td></tr>
+        </table>
+
+        <hr>
+        <h3>2. Noticias y Comunicados en la Portada OIRS (<code>/oirs/</code> y <code>[dsm_oirs_comunicados]</code>)</h3>
+        <p class="description">Edita los comunicados actuales o completa la última fila en blanco para publicar uno nuevo. Deja el título vacío para quitarlo.</p>
+        <table class="widefat striped" style="margin-bottom:16px;">
+            <thead><tr><th style="width:26%;">Título</th><th style="width:15%;">Categoría</th><th style="width:13%;">Fecha</th><th>Resumen Ciudadano</th><th style="width:7%;">Visible</th></tr></thead>
+            <tbody>
+            <?php foreach ($comunicados as $i => $cm): if (!is_array($cm)) continue; ?>
+                <tr>
+                    <td><input type="text" name="com_titulo[<?php echo (int) $i; ?>]" value="<?php echo esc_attr((string) ($cm['titulo'] ?? '')); ?>" placeholder="Nuevo comunicado..." style="width:100%;"></td>
+                    <td><input type="text" name="com_categoria[<?php echo (int) $i; ?>]" value="<?php echo esc_attr((string) ($cm['categoria'] ?? 'Comunicado DSM')); ?>" style="width:100%;"></td>
+                    <td><input type="date" name="com_fecha[<?php echo (int) $i; ?>]" value="<?php echo esc_attr((string) ($cm['fecha'] ?? date('Y-m-d'))); ?>"></td>
+                    <td><textarea name="com_resumen[<?php echo (int) $i; ?>]" rows="2" placeholder="Resumen informativo..." style="width:100%;"><?php echo esc_textarea((string) ($cm['resumen'] ?? '')); ?></textarea></td>
+                    <td><input type="checkbox" name="com_activo[<?php echo (int) $i; ?>]" value="1" <?php checked(!empty($cm['activo'])); ?>></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+
+        <hr>
+        <h3>3. Preguntas Frecuentes Ciudadanas — FAQ (<code>/oirs/</code> y <code>[dsm_oirs_faq]</code>)</h3>
+        <table class="widefat striped" style="margin-bottom:16px;">
+            <thead><tr><th style="width:36%;">Pregunta Frecuente</th><th>Respuesta Oficial</th><th style="width:7%;">Visible</th></tr></thead>
+            <tbody>
+            <?php foreach ($faqs as $i => $fq): if (!is_array($fq)) continue; ?>
+                <tr>
+                    <td><input type="text" name="faq_pregunta[<?php echo (int) $i; ?>]" value="<?php echo esc_attr((string) ($fq['pregunta'] ?? '')); ?>" placeholder="¿Nueva pregunta frecuente?" style="width:100%;"></td>
+                    <td><textarea name="faq_respuesta[<?php echo (int) $i; ?>]" rows="2" placeholder="Respuesta clara..." style="width:100%;"><?php echo esc_textarea((string) ($fq['respuesta'] ?? '')); ?></textarea></td>
+                    <td><input type="checkbox" name="faq_activa[<?php echo (int) $i; ?>]" value="1" <?php checked(!empty($fq['activa'])); ?>></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+
+        <p><button type="submit" class="button button-primary button-large">💾 Guardar Banner, Comunicados y Preguntas Frecuentes</button></p>
+    </form>
     <?php
 }
 
@@ -567,7 +785,14 @@ function dsm_oirs_render_tab_config(): void
 {
     $cfg = dsm_oirs_get_config_global();
     ?>
-    <h2>Parámetros Globales de Plazos, Semáforo y Seguridad (<code>config_global.json</code>)</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <h2 style="margin:0;">Parámetros Globales de Plazos, Semáforo y Seguridad (<code>config_global.json</code>)</h2>
+        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" onsubmit="return confirm('¿Restaurar parámetros globales a valores legales por defecto (15 días hábiles)?');">
+            <input type="hidden" name="action" value="dsm_oirs_reset_config">
+            <?php wp_nonce_field('dsm_oirs_wp_action'); ?>
+            <button type="submit" class="button">↺ Restaurar Valores de Fábrica</button>
+        </form>
+    </div>
     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="background:#fff;padding:18px;border:1px solid #cbd5e1;">
         <input type="hidden" name="action" value="dsm_oirs_guardar_config">
         <?php wp_nonce_field('dsm_oirs_wp_action'); ?>

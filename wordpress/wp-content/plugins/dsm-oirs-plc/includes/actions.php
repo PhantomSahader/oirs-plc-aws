@@ -230,8 +230,8 @@ add_action('admin_post_dsm_oirs_crear_feriado', static function (): void {
     $fecha = sanitize_text_field((string) ($_POST['fecha'] ?? ''));
     $glosa = sanitize_text_field((string) ($_POST['glosa'] ?? ''));
     $irr = !empty($_POST['irrenunciable']) ? 1 : 0;
-    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || $glosa === '') {
-        dsm_oirs_wp_redirect_tab('feriados', '', 'Ingrese fecha válida y descripción.');
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $fecha, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1]) || $glosa === '') {
+        dsm_oirs_wp_redirect_tab('feriados', '', 'Ingrese fecha calendario válida y descripción.');
     }
 
     $tabla = $wpdb->prefix . 'feriados';
@@ -245,6 +245,36 @@ add_action('admin_post_dsm_oirs_crear_feriado', static function (): void {
         'despues' => ['fecha' => $fecha, 'glosa' => $glosa, 'irrenunciable' => $irr],
     ]);
     dsm_oirs_wp_redirect_tab('feriados', "Feriado {$fecha} agregado.");
+});
+
+add_action('admin_post_dsm_oirs_actualizar_feriado', static function (): void {
+    global $wpdb;
+    $ctx = dsm_oirs_require_wp_staff('feriados');
+    if ($ctx['rol_sistema'] !== 'ADMIN') {
+        dsm_oirs_wp_redirect_tab('feriados', '', 'Solo Administrador puede editar feriados.');
+    }
+    $id = (int) ($_POST['id_feriado'] ?? 0);
+    $fecha = sanitize_text_field((string) ($_POST['fecha'] ?? ''));
+    $glosa = sanitize_text_field((string) ($_POST['glosa'] ?? ''));
+    $irr = !empty($_POST['irrenunciable']) ? 1 : 0;
+    if ($id <= 0 || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $fecha, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1]) || $glosa === '') {
+        dsm_oirs_wp_redirect_tab('feriados', '', 'Datos de feriado inválidos.');
+    }
+    $tabla = $wpdb->prefix . 'feriados';
+    $antes = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$tabla} WHERE id_feriado = %d", $id), ARRAY_A);
+    if (!$antes) {
+        dsm_oirs_wp_redirect_tab('feriados', '', 'Feriado no encontrado.');
+    }
+    $dup = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$tabla} WHERE fecha = %s AND id_feriado <> %d", $fecha, $id));
+    if ($dup > 0) {
+        dsm_oirs_wp_redirect_tab('feriados', '', 'Ya existe otro feriado en esa fecha.');
+    }
+    $wpdb->update($tabla, ['fecha' => $fecha, 'glosa' => $glosa, 'irrenunciable' => $irr], ['id_feriado' => $id]);
+    dsm_oirs_registrar_auditoria_wp($ctx['ID'], 'ADMIN', 'WP_EDITAR_FERIADO', null, [
+        'antes' => $antes,
+        'despues' => ['id_feriado' => $id, 'fecha' => $fecha, 'glosa' => $glosa, 'irrenunciable' => $irr],
+    ]);
+    dsm_oirs_wp_redirect_tab('feriados', "Feriado {$fecha} actualizado.");
 });
 
 add_action('admin_post_dsm_oirs_eliminar_feriado', static function (): void {
@@ -285,6 +315,25 @@ add_action('admin_post_dsm_oirs_guardar_config', static function (): void {
     dsm_oirs_wp_redirect_tab('config', 'Parámetros globales actualizados.');
 });
 
+add_action('admin_post_dsm_oirs_reset_config', static function (): void {
+    $ctx = dsm_oirs_require_wp_staff('config');
+    if ($ctx['rol_sistema'] !== 'ADMIN') {
+        dsm_oirs_wp_redirect_tab('config', '', 'Solo Administrador.');
+    }
+    $antes = dsm_oirs_get_config_global();
+    $defaults = [
+        'plazo_legal_dias_habiles' => 15,
+        'umbral_rojo_dias' => 2,
+        'umbral_amarillo_dias' => 5,
+        'max_intentos_login' => 5,
+        'minutos_bloqueo_login' => 15,
+        'limite_filas_bandeja' => 100,
+    ];
+    dsm_oirs_write_json('config_global.json', $defaults);
+    dsm_oirs_registrar_auditoria_wp($ctx['ID'], 'ADMIN', 'WP_RESET_CONFIG_GLOBAL', null, ['antes' => $antes, 'despues' => $defaults]);
+    dsm_oirs_wp_redirect_tab('config', 'Parámetros globales restaurados a valores legales de fábrica.');
+});
+
 add_action('admin_post_dsm_oirs_guardar_portal', static function (): void {
     $ctx = dsm_oirs_require_wp_staff('portal');
     if ($ctx['rol_sistema'] !== 'ADMIN') {
@@ -304,7 +353,113 @@ add_action('admin_post_dsm_oirs_guardar_portal', static function (): void {
         $embedUrl = '';
     }
 
-    $nuevo = [
+    $cleanHex = static function (string $field, string $fallback) use ($antes): string {
+        $raw = trim((string) ($_POST[$field] ?? ($antes[$field] ?? $fallback)));
+        return preg_match('/^#[0-9A-Fa-f]{6}$/', $raw) ? strtoupper($raw) : (string) ($antes[$field] ?? $fallback);
+    };
+
+    // Tipologías OIRS
+    $allowedCodes = ['RECLAMO', 'CONSULTA', 'SUGERENCIA', 'SOLICITUD', 'FELICITACION'];
+    $tipActivasPost = isset($_POST['tip_activa']) && is_array($_POST['tip_activa']) ? $_POST['tip_activa'] : [];
+    $tipEtiqPost = isset($_POST['tip_etiqueta']) && is_array($_POST['tip_etiqueta']) ? $_POST['tip_etiqueta'] : [];
+    $tipologias = [];
+    $hasTipActiva = false;
+    foreach ($allowedCodes as $cod) {
+        $etq = mb_substr(sanitize_text_field((string) ($tipEtiqPost[$cod] ?? $cod)), 0, 40);
+        $act = !empty($tipActivasPost[$cod]);
+        if ($act) {
+            $hasTipActiva = true;
+        }
+        $tipologias[] = [
+            'codigo' => $cod,
+            'etiqueta' => $etq !== '' ? $etq : ucfirst(strtolower($cod)),
+            'activa' => $act,
+        ];
+    }
+    if (!$hasTipActiva) {
+        $tipologias[0]['activa'] = true;
+    }
+
+    // Dimensiones de Encuesta (resguardo Ley 19.628 contra claves PII)
+    $dimTitulos = isset($_POST['dim_titulo']) && is_array($_POST['dim_titulo']) ? $_POST['dim_titulo'] : [];
+    $dimPreguntas = isset($_POST['dim_pregunta']) && is_array($_POST['dim_pregunta']) ? $_POST['dim_pregunta'] : [];
+    $dimClaves = isset($_POST['dim_clave']) && is_array($_POST['dim_clave']) ? $_POST['dim_clave'] : [];
+    $dimActivas = isset($_POST['dim_activa']) && is_array($_POST['dim_activa']) ? $_POST['dim_activa'] : [];
+    $forbiddenTokens = ['run', 'rut', 'ip_origen', 'id_folio', 'email', 'correo', 'nombre_solicitante'];
+    $dimensiones = [];
+    $seenDimKeys = [];
+    foreach ($dimTitulos as $i => $rawTit) {
+        if (count($dimensiones) >= 8) {
+            break;
+        }
+        $tit = mb_substr(sanitize_text_field((string) $rawTit), 0, 80);
+        if ($tit === '') {
+            continue;
+        }
+        $preg = mb_substr(sanitize_text_field((string) ($dimPreguntas[$i] ?? '')), 0, 160);
+        $rawKey = strtolower(trim(sanitize_text_field((string) ($dimClaves[$i] ?? ''))));
+        if ($rawKey === '') {
+            $rawKey = sanitize_title($tit);
+        }
+        $clave = substr(trim((string) preg_replace('/[^a-z0-9_]+/', '_', $rawKey), '_') ?: ('dimension_' . ($i + 1)), 0, 40);
+        $hasPii = false;
+        foreach ($forbiddenTokens as $tok) {
+            if (str_contains($clave, $tok)) {
+                $hasPii = true;
+                break;
+            }
+        }
+        if ($hasPii || isset($seenDimKeys[$clave])) {
+            continue;
+        }
+        $seenDimKeys[$clave] = true;
+        $dimensiones[] = [
+            'clave' => $clave,
+            'titulo' => $tit,
+            'pregunta' => $preg !== '' ? $preg : 'Califica de 1 a 5 estrellas.',
+            'activa' => !empty($dimActivas[$i]),
+        ];
+    }
+    if (empty($dimensiones)) {
+        $dimensiones = $antes['dimensiones_encuesta'];
+    } elseif (!array_filter($dimensiones, static fn($d) => $d['activa'])) {
+        $dimensiones[0]['activa'] = true;
+    }
+
+    // Plantillas de respuesta rápida
+    $plTitulos = isset($_POST['pl_titulo']) && is_array($_POST['pl_titulo']) ? $_POST['pl_titulo'] : [];
+    $plContenidos = isset($_POST['pl_contenido']) && is_array($_POST['pl_contenido']) ? $_POST['pl_contenido'] : [];
+    $plantillas = [];
+    foreach ($plTitulos as $i => $rawPt) {
+        if (count($plantillas) >= 12) {
+            break;
+        }
+        $pt = mb_substr(sanitize_text_field((string) $rawPt), 0, 90);
+        $pcnt = mb_substr(sanitize_textarea_field((string) ($plContenidos[$i] ?? '')), 0, 800);
+        if ($pt !== '' && $pcnt !== '') {
+            $plantillas[] = ['titulo' => $pt, 'contenido' => $pcnt];
+        }
+    }
+
+    // Detalle informativo por centro
+    $detCentrosPost = isset($_POST['det_centro']) && is_array($_POST['det_centro']) ? $_POST['det_centro'] : [];
+    $detalleCentros = (array) ($antes['detalle_centros'] ?? []);
+    foreach ($detCentrosPost as $cNombre => $info) {
+        if (!is_string($cNombre) || !is_array($info)) {
+            continue;
+        }
+        $k = mb_substr(sanitize_text_field($cNombre), 0, 100);
+        if ($k === '') {
+            continue;
+        }
+        $detalleCentros[$k] = [
+            'horario' => mb_substr(sanitize_text_field((string) ($info['horario'] ?? '')), 0, 100),
+            'direccion' => mb_substr(sanitize_text_field((string) ($info['direccion'] ?? '')), 0, 140),
+            'telefono' => mb_substr(sanitize_text_field((string) ($info['telefono'] ?? '')), 0, 40),
+        ];
+    }
+
+    $nuevo = array_merge($antes, [
         'institucion_nombre' => mb_substr(sanitize_text_field((string) ($_POST['institucion_nombre'] ?? $antes['institucion_nombre'])), 0, 80),
         'institucion_subtitulo' => mb_substr(sanitize_text_field((string) ($_POST['institucion_subtitulo'] ?? $antes['institucion_subtitulo'])), 0, 100),
         'portal_subtitulo' => mb_substr(sanitize_text_field((string) ($_POST['portal_subtitulo'] ?? $antes['portal_subtitulo'])), 0, 100),
@@ -323,12 +478,125 @@ add_action('admin_post_dsm_oirs_guardar_portal', static function (): void {
         'unidades_derivacion' => $unidades,
         'portal_embed_url' => mb_substr($embedUrl, 0, 255),
         'ocultar_chrome_en_embed' => !empty($_POST['ocultar_chrome_en_embed']),
-    ];
+        'color_primario' => $cleanHex('color_primario', '#0063B9'),
+        'color_secundario' => $cleanHex('color_secundario', '#09579C'),
+        'color_acento' => $cleanHex('color_acento', '#C41E3A'),
+        'mostrar_accesos_demo' => !empty($_POST['mostrar_accesos_demo']),
+        'tipologias_oirs' => $tipologias,
+        'dimensiones_encuesta' => $dimensiones,
+        'plantillas_respuesta' => $plantillas,
+        'detalle_centros' => $detalleCentros,
+    ]);
 
     dsm_oirs_write_json('portal_config.json', $nuevo);
     update_option('dsm_oirs_portal_embed_url', $nuevo['portal_embed_url']);
     dsm_oirs_registrar_auditoria_wp($ctx['ID'], 'ADMIN', 'WP_CAMBIO_PORTAL_CONFIG', null, ['antes' => $antes, 'despues' => $nuevo]);
-    dsm_oirs_wp_redirect_tab('portal', 'Personalización del portal guardada.');
+    dsm_oirs_wp_redirect_tab('portal', 'Autoadministración del portal guardada y sincronizada con /oirs/.');
+});
+
+add_action('admin_post_dsm_oirs_reset_portal', static function (): void {
+    $ctx = dsm_oirs_require_wp_staff('portal');
+    if ($ctx['rol_sistema'] !== 'ADMIN') {
+        dsm_oirs_wp_redirect_tab('portal', '', 'Solo Administrador.');
+    }
+    $antes = dsm_oirs_get_portal_config();
+    $defaults = dsm_oirs_portal_config_defaults();
+    dsm_oirs_write_json('portal_config.json', $defaults);
+    update_option('dsm_oirs_portal_embed_url', $defaults['portal_embed_url']);
+    dsm_oirs_registrar_auditoria_wp($ctx['ID'], 'ADMIN', 'WP_RESET_PORTAL_CONFIG', null, ['antes' => $antes, 'despues' => $defaults]);
+    dsm_oirs_wp_redirect_tab('portal', 'Portal restaurado a sus valores institucionales de fábrica.');
+});
+
+add_action('admin_post_dsm_oirs_guardar_comunicaciones', static function (): void {
+    if (!is_user_logged_in() || (!current_user_can('dsm_editar_comunicaciones') && !current_user_can('manage_options'))) {
+        wp_die('Acceso denegado: no cuenta con permisos de edición de comunicaciones.');
+    }
+    check_admin_referer('dsm_oirs_wp_comunicaciones');
+    $ctx = dsm_oirs_get_wp_staff_context();
+    if (!in_array($ctx['rol_sistema'], ['ADMIN', 'WP_EDITOR'], true)) {
+        wp_die('Acceso denegado.');
+    }
+
+    $antes = dsm_oirs_get_portal_config();
+    $avisoTipo = strtolower(sanitize_text_field((string) ($_POST['aviso_tipo'] ?? 'info')));
+    if (!in_array($avisoTipo, ['info', 'alerta', 'urgente', 'exito'], true)) {
+        $avisoTipo = 'info';
+    }
+
+    $comTitulos = isset($_POST['com_titulo']) && is_array($_POST['com_titulo']) ? $_POST['com_titulo'] : [];
+    $comCats = isset($_POST['com_categoria']) && is_array($_POST['com_categoria']) ? $_POST['com_categoria'] : [];
+    $comFechas = isset($_POST['com_fecha']) && is_array($_POST['com_fecha']) ? $_POST['com_fecha'] : [];
+    $comResumenes = isset($_POST['com_resumen']) && is_array($_POST['com_resumen']) ? $_POST['com_resumen'] : [];
+    $comActivos = isset($_POST['com_activo']) && is_array($_POST['com_activo']) ? $_POST['com_activo'] : [];
+    $comunicados = [];
+    foreach ($comTitulos as $i => $rawCt) {
+        if (count($comunicados) >= 10) {
+            break;
+        }
+        $tit = mb_substr(sanitize_text_field((string) $rawCt), 0, 120);
+        $res = mb_substr(sanitize_textarea_field((string) ($comResumenes[$i] ?? '')), 0, 400);
+        if ($tit === '' || $res === '') {
+            continue;
+        }
+        $cat = mb_substr(sanitize_text_field((string) ($comCats[$i] ?? 'Comunicado DSM')), 0, 50);
+        $fec = sanitize_text_field((string) ($comFechas[$i] ?? date('Y-m-d')));
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) {
+            $fec = date('Y-m-d');
+        }
+        $comunicados[] = [
+            'titulo' => $tit,
+            'fecha' => $fec,
+            'categoria' => $cat !== '' ? $cat : 'Comunicado DSM',
+            'resumen' => $res,
+            'activo' => !empty($comActivos[$i]),
+        ];
+    }
+
+    $faqPregs = isset($_POST['faq_pregunta']) && is_array($_POST['faq_pregunta']) ? $_POST['faq_pregunta'] : [];
+    $faqResps = isset($_POST['faq_respuesta']) && is_array($_POST['faq_respuesta']) ? $_POST['faq_respuesta'] : [];
+    $faqActivas = isset($_POST['faq_activa']) && is_array($_POST['faq_activa']) ? $_POST['faq_activa'] : [];
+    $faqs = [];
+    foreach ($faqPregs as $i => $rawFp) {
+        if (count($faqs) >= 12) {
+            break;
+        }
+        $fp = mb_substr(sanitize_text_field((string) $rawFp), 0, 180);
+        $fr = mb_substr(sanitize_textarea_field((string) ($faqResps[$i] ?? '')), 0, 600);
+        if ($fp === '' || $fr === '') {
+            continue;
+        }
+        $faqs[] = [
+            'pregunta' => $fp,
+            'respuesta' => $fr,
+            'activa' => !empty($faqActivas[$i]),
+        ];
+    }
+
+    $nuevo = array_merge($antes, [
+        'aviso_activo' => !empty($_POST['aviso_activo']),
+        'aviso_tipo' => $avisoTipo,
+        'aviso_titulo' => mb_substr(sanitize_text_field((string) ($_POST['aviso_titulo'] ?? '')), 0, 100),
+        'aviso_texto' => mb_substr(sanitize_textarea_field((string) ($_POST['aviso_texto'] ?? '')), 0, 320),
+        'comunicados_portal' => $comunicados,
+        'faqs_portal' => $faqs,
+    ]);
+
+    dsm_oirs_write_json('portal_config.json', $nuevo);
+    dsm_oirs_registrar_auditoria_wp($ctx['ID'], $ctx['rol_sistema'], 'WP_CAMBIO_COMUNICACIONES_PORTAL', null, [
+        'antes' => [
+            'aviso_activo' => $antes['aviso_activo'] ?? true,
+            'aviso_titulo' => $antes['aviso_titulo'] ?? '',
+            'comunicados' => count((array) ($antes['comunicados_portal'] ?? [])),
+            'faqs' => count((array) ($antes['faqs_portal'] ?? [])),
+        ],
+        'despues' => [
+            'aviso_activo' => $nuevo['aviso_activo'],
+            'aviso_titulo' => $nuevo['aviso_titulo'],
+            'comunicados' => count($comunicados),
+            'faqs' => count($faqs),
+        ],
+    ]);
+    dsm_oirs_wp_redirect_tab('comunicaciones', 'Banner sanitario, comunicados y preguntas frecuentes actualizados.');
 });
 
 add_action('admin_post_dsm_oirs_crear_usuario', static function (): void {

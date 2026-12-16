@@ -88,6 +88,86 @@ function dsm_oirs_portal_config_defaults(): array
         'unidades_derivacion' => ['SOME', 'Farmacia', 'Atención Médica', 'Dental', 'Urgencias SAR', 'Dirección Médica'],
         'portal_embed_url' => '',
         'ocultar_chrome_en_embed' => false,
+        'aviso_activo' => true,
+        'aviso_tipo' => 'info',
+        'aviso_titulo' => 'Atención Presencial y Red de Urgencias',
+        'aviso_texto' => 'Mesón OIRS en CESFAM de lunes a viernes (08:00 a 16:30 hrs). Urgencias SAR Padre Las Casas operativo 24 horas.',
+        'color_primario' => '#0063B9',
+        'color_secundario' => '#09579C',
+        'color_acento' => '#C41E3A',
+        'mostrar_accesos_demo' => true,
+        'tipologias_oirs' => [
+            ['codigo' => 'RECLAMO', 'etiqueta' => 'Reclamo', 'activa' => true],
+            ['codigo' => 'CONSULTA', 'etiqueta' => 'Consulta', 'activa' => true],
+            ['codigo' => 'SUGERENCIA', 'etiqueta' => 'Sugerencia', 'activa' => true],
+            ['codigo' => 'SOLICITUD', 'etiqueta' => 'Solicitud', 'activa' => true],
+            ['codigo' => 'FELICITACION', 'etiqueta' => 'Felicitación', 'activa' => true],
+        ],
+        'dimensiones_encuesta' => [
+            ['clave' => 'trato_personal', 'titulo' => 'Trato y Amabilidad del Personal', 'pregunta' => '¿Fueron respetuosos y claros al atenderte?', 'activa' => true],
+            ['clave' => 'tiempo_espera', 'titulo' => 'Tiempos de Espera', 'pregunta' => '¿Esperaste un tiempo razonable en atención o farmacia?', 'activa' => true],
+            ['clave' => 'infraestructura_limpieza', 'titulo' => 'Limpieza y Comodidad del Recinto', 'pregunta' => '¿Estaban limpias las salas de espera y boxes?', 'activa' => true],
+            ['clave' => 'claridad_indicaciones_medicas', 'titulo' => 'Claridad de Indicaciones Médicas', 'pregunta' => '¿El profesional explicó con palabras sencillas tu tratamiento?', 'activa' => true],
+        ],
+        'plantillas_respuesta' => [
+            [
+                'titulo' => 'Acoge reclamo y asigna atención prioritaria',
+                'contenido' => 'Se revisó su solicitud junto a la jefatura del establecimiento, instruyendo medidas correctivas en la unidad correspondiente y coordinando atención prioritaria conforme a la Ley N.° 20.584.',
+            ],
+            [
+                'titulo' => 'Respuesta informativa a consulta ciudadana',
+                'contenido' => 'En atención a su consulta ingresada en OIRS Salud Padre Las Casas, informamos los horarios, requisitos y canales vigentes del establecimiento para acceder a la prestación consultada.',
+            ],
+            [
+                'titulo' => 'Agradecimiento y derivación de sugerencia',
+                'contenido' => 'Agradecemos su sugerencia ciudadana. Fue incorporada en la revisión del equipo de calidad del establecimiento para fortalecer la mejora continua de nuestra atención primaria.',
+            ],
+            [
+                'titulo' => 'Reconocimiento institucional por felicitación',
+                'contenido' => 'Agradecemos sinceramente su felicitación. Su mensaje fue compartido con la dirección y el equipo de salud del establecimiento como reconocimiento a su compromiso con la comunidad.',
+            ],
+        ],
+        'comunicados_portal' => [
+            [
+                'titulo' => 'Campaña de Vacunación y Atención Preventiva 2026',
+                'fecha' => '2026-12-12',
+                'categoria' => 'Salud Preventiva',
+                'resumen' => 'Acércate a tu CESFAM o Posta Rural de lunes a viernes con tu cédula de identidad para actualizar tus controles preventivos anuales.',
+                'activo' => true,
+            ],
+            [
+                'titulo' => 'Atención de Urgencia 24/7 en SAR Padre Las Casas',
+                'fecha' => '2026-12-10',
+                'categoria' => 'Red de Urgencias',
+                'resumen' => 'El Servicio de Atención Primaria de Urgencia de Alta Resolutividad (SAR) atiende las 24 horas ante urgencias respiratorias y generales.',
+                'activo' => true,
+            ],
+        ],
+        'faqs_portal' => [
+            [
+                'pregunta' => '¿En cuántos días recibiré respuesta oficial a mi solicitud OIRS?',
+                'respuesta' => 'Por Ley N.° 20.584, el plazo máximo legal es de 15 días hábiles, descontando automáticamente sábados, domingos y feriados legales.',
+                'activa' => true,
+            ],
+            [
+                'pregunta' => '¿La encuesta de satisfacción guarda mi RUT, nombre o dirección IP?',
+                'respuesta' => 'No. Cumpliendo la Ley N.° 19.628, la encuesta utiliza un token efímero anónimo y jamás almacena RUT, nombre, correo ni dirección IP.',
+                'activa' => true,
+            ],
+            [
+                'pregunta' => '¿Puedo ingresar un reclamo o solicitud en nombre de un adulto mayor o hijo?',
+                'respuesta' => 'Sí. En el Paso 3 del formulario marca la opción "Estoy escribiendo en nombre de otra persona" para indicar los datos del paciente representado.',
+                'activa' => true,
+            ],
+        ],
+        'detalle_centros' => [
+            'CESFAM Padre Las Casas' => ['horario' => 'Lun a Vie 08:00 - 20:00 hrs', 'direccion' => 'Av. Pleiteado N° 682, Padre Las Casas', 'telefono' => '452 590410'],
+            'CESFAM Las Colinas' => ['horario' => 'Lun a Vie 08:00 - 20:00 hrs', 'direccion' => 'Villa Las Colinas, Padre Las Casas', 'telefono' => '452 590420'],
+            'CESFAM Pulmahue' => ['horario' => 'Lun a Vie 08:00 - 20:00 hrs', 'direccion' => 'Av. Pulmahue N° 1350, Padre Las Casas', 'telefono' => '452 590430'],
+            'CESFAM Conunhuenu' => ['horario' => 'Lun a Vie 08:00 - 20:00 hrs', 'direccion' => 'Sector Conunhuenu, Padre Las Casas', 'telefono' => '452 590440'],
+            'SAR Padre Las Casas' => ['horario' => 'Atención Urgencia 24/7 (Todos los días)', 'direccion' => 'Acceso Sur Padre Las Casas', 'telefono' => '452 590450'],
+            'Posta Rural San Ramón' => ['horario' => 'Lun a Vie 08:30 - 16:30 hrs • Ronda Médica', 'direccion' => 'Sector Rural San Ramón Km 18', 'telefono' => '452 590460'],
+        ],
     ];
 }
 
@@ -119,30 +199,55 @@ function dsm_oirs_resolve_portal_url(): string
 
 function dsm_oirs_registrar_auditoria_wp(int $idUsuario, string $rol, string $evento, ?int $idFolioAfectado, array $detalle): void
 {
-    $logs = dsm_oirs_read_json('bitacora_auditoria.json', []);
-    $hashAnterior = empty($logs)
-        ? str_repeat('0', 64)
-        : (string) ($logs[count($logs) - 1]['hash_integridad'] ?? str_repeat('0', 64));
+    $dir = dsm_oirs_json_dir();
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0775, true);
+    }
+    $path = dsm_oirs_json_path('bitacora_auditoria.json');
+    $fp = @fopen($path, 'c+');
+    if ($fp === false) {
+        return;
+    }
 
-    $entry = [
-        '_id' => bin2hex(random_bytes(12)),
-        'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
-        'id_usuario_responsable' => $idUsuario,
-        'rol_usuario' => $rol,
-        'evento' => $evento,
-        'id_folio_afectado' => $idFolioAfectado,
-        'contexto_origen' => [
-            'canal' => 'WORDPRESS',
-            'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'),
-            'navegador' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? 'WordPress Admin'), 0, 40),
-            'ruta' => (string) ($_SERVER['REQUEST_URI'] ?? '/wp-admin/'),
-        ],
-        'detalle_transaccion' => $detalle,
-        'hash_anterior' => $hashAnterior,
-    ];
-    $entry['hash_integridad'] = hash('sha256', json_encode($entry, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-    $logs[] = $entry;
-    dsm_oirs_write_json('bitacora_auditoria.json', $logs);
+    try {
+        flock($fp, LOCK_EX);
+        $raw = stream_get_contents($fp);
+        $logs = json_decode($raw ?: '[]', true);
+        if (!is_array($logs)) {
+            $logs = [];
+        }
+
+        $hashAnterior = empty($logs)
+            ? str_repeat('0', 64)
+            : (string) ($logs[count($logs) - 1]['hash_integridad'] ?? str_repeat('0', 64));
+
+        $entry = [
+            '_id' => bin2hex(random_bytes(12)),
+            'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
+            'id_usuario_responsable' => $idUsuario,
+            'rol_usuario' => $rol,
+            'evento' => $evento,
+            'id_folio_afectado' => $idFolioAfectado,
+            'contexto_origen' => [
+                'canal' => 'WORDPRESS',
+                'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'),
+                'navegador' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? 'WordPress Admin'), 0, 40),
+                'ruta' => (string) ($_SERVER['REQUEST_URI'] ?? '/wp-admin/'),
+            ],
+            'detalle_transaccion' => $detalle,
+            'hash_anterior' => $hashAnterior,
+        ];
+        $entry['hash_integridad'] = hash('sha256', json_encode($entry, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $logs[] = $entry;
+
+        ftruncate($fp, 0);
+        rewind($fp);
+        fwrite($fp, json_encode($logs, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n");
+        fflush($fp);
+    } finally {
+        flock($fp, LOCK_UN);
+        fclose($fp);
+    }
 }
 
 function dsm_oirs_verificar_cadena_sha256(): bool
@@ -284,10 +389,12 @@ function dsm_oirs_get_wp_staff_context(): array
         'comunal_oirs' => 'COMUNAL_OIRS',
         'direccion_cesfam' => 'DIRECCION',
         'local_oirs' => 'LOCAL_OIRS',
+        'editor' => 'WP_EDITOR',
+        'author' => 'WP_EDITOR',
     ];
     $rol = current_user_can('manage_options')
         ? 'ADMIN'
-        : (string) ($row['rol_sistema'] ?? ($mapa[$wpRole] ?? 'LOCAL_OIRS'));
+        : (string) ($row['rol_sistema'] ?? ($mapa[$wpRole] ?? 'WP_EDITOR'));
 
     return [
         'ID' => $uid,

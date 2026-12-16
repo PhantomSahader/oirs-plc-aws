@@ -280,4 +280,104 @@ class PortalAndAwsCompatTest extends TestCase
         $bandeja = $ctrl->handleRequest('GET', '/api/oirs/bandeja', [], [], null);
         $this->assertSame(403, $bandeja['status']);
     }
+
+    public function testAutoadministracionTotalTipologiasEncuestaFeriadosYReset(): void
+    {
+        $store = new JsonStoreService($this->tempJsonDir);
+        $ctrl = new OirsController($this->pdo, $store);
+        $_SESSION['dsm_csrf_token'] = 'csrf-autoadmin-test';
+        $_SESSION['dsm_user'] = ['ID' => 1, 'user_login' => 'admin.dsm', 'rol_sistema' => 'ADMIN', 'id_establecimiento' => 1];
+
+        // 1. Autoadministrar colores, banner, tipologías, dimensiones de encuesta (con bloqueo anti-PII), plantillas, comunicados y FAQs
+        $editRes = $ctrl->handleRequest('POST', '/api/admin/portal-config', [
+            'color_primario' => '#0F766E',
+            'mostrar_accesos_demo' => false,
+            'aviso_activo' => true,
+            'aviso_tipo' => 'exito',
+            'aviso_titulo' => 'Campaña Invierno 2026',
+            'aviso_texto' => 'Vacunación gratuita en todos los CESFAM.',
+            'tipologias_oirs' => [
+                ['codigo' => 'RECLAMO', 'etiqueta' => 'Reclamo Sanitario', 'activa' => true],
+                ['codigo' => 'CONSULTA', 'etiqueta' => 'Consulta', 'activa' => true],
+                ['codigo' => 'SUGERENCIA', 'etiqueta' => 'Sugerencia', 'activa' => false],
+                ['codigo' => 'SOLICITUD', 'etiqueta' => 'Solicitud', 'activa' => true],
+                ['codigo' => 'FELICITACION', 'etiqueta' => 'Felicitación', 'activa' => true],
+            ],
+            'dimensiones_encuesta' => [
+                ['clave' => 'trato_personal', 'titulo' => 'Trato Humano', 'pregunta' => '¿Trato cordial?', 'activa' => true],
+                ['clave' => 'acceso_farmacia', 'titulo' => 'Disponibilidad Farmacia', 'pregunta' => '¿Entregaron medicamentos?', 'activa' => true],
+                ['clave' => 'rut_paciente', 'titulo' => 'Intento Clave PII Prohibida', 'pregunta' => 'Debe filtrarse por Ley 19.628', 'activa' => true],
+            ],
+            'plantillas_respuesta' => [
+                ['titulo' => 'Respuesta Prioritaria', 'contenido' => 'Se coordinó hora médica prioritaria en su CESFAM.'],
+            ],
+            'comunicados_portal' => [
+                ['titulo' => 'Operativo Rural', 'fecha' => '2026-12-16', 'categoria' => 'Ronda Médica', 'resumen' => 'Atención integral en San Ramón.', 'activo' => true],
+            ],
+            'faqs_portal' => [
+                ['pregunta' => '¿Cuál es el horario OIRS?', 'respuesta' => 'Lunes a viernes de 08:00 a 16:30 hrs.', 'activa' => true],
+            ],
+        ], [], 'csrf-autoadmin-test');
+
+        $this->assertSame(200, $editRes['status']);
+        $pc = $editRes['data']['portal_config'];
+        $this->assertSame('#0F766E', $pc['color_primario']);
+        $this->assertFalse($pc['mostrar_accesos_demo']);
+        $this->assertCount(2, $pc['dimensiones_encuesta']); // rut_paciente fue bloqueada por resguardo Ley 19.628
+
+        // 2. Tipología deshabilitada (SUGERENCIA) debe ser rechazada en API con HTTP 400
+        $sugOff = $ctrl->handleRequest('POST', '/api/oirs/solicitud', [
+            'tipo_solicitud' => 'SUGERENCIA',
+            'run_solicitante' => '16204912-7',
+            'nombres_solicitante' => 'Laura',
+            'apellidos_solicitante' => 'Mora',
+            'id_establecimiento' => 1,
+            'descripcion_caso' => 'Intento con tipología desactivada',
+        ], [], 'csrf-autoadmin-test');
+        $this->assertSame(400, $sugOff['status']);
+
+        // 3. Encuesta anónima registra dinámicamente la nueva dimensión (acceso_farmacia) sin PII y reporte la desglosa
+        $docEnc = $store->guardarEncuesta('CESFAM_PADRE_LAS_CASAS', [
+            'trato_personal' => 5,
+            'acceso_farmacia' => 4,
+            'rut_paciente' => 1,
+        ], 'Muy buena farmacia', hash('sha256', 'jti-auto-1'));
+        $this->assertSame(['trato_personal' => 5, 'acceso_farmacia' => 4], $docEnc['evaluacion']);
+
+        $rep = $ctrl->handleRequest('GET', '/api/reportes/comunal', [], [], null);
+        $this->assertSame(200, $rep['status']);
+        $this->assertCount(2, $rep['data']['promedio_por_dimension']);
+
+        // 4. Crear y editar feriado legal en vivo
+        $ferAdd = $ctrl->handleRequest('POST', '/api/admin/feriados', [
+            'fecha' => '2026-12-31',
+            'glosa' => 'Feriado Regional Prueba',
+            'irrenunciable' => 0,
+        ], [], 'csrf-autoadmin-test');
+        $this->assertSame(201, $ferAdd['status']);
+
+        $ferList = $ctrl->handleRequest('GET', '/api/admin/feriados', [], [], null);
+        $idFer = (int) $ferList['data']['feriados'][0]['id_feriado'];
+        $ferUpd = $ctrl->handleRequest('POST', '/api/admin/feriados/actualizar', [
+            'id_feriado' => $idFer,
+            'fecha' => '2026-12-31',
+            'glosa' => 'Feriado Regional Actualizado',
+            'irrenunciable' => 1,
+        ], [], 'csrf-autoadmin-test');
+        $this->assertSame(200, $ferUpd['status']);
+
+        // 5. Restauración en 1 clic a valores de fábrica (portal y parámetros globales) manteniendo cadena SHA-256 íntegra
+        $resetPortal = $ctrl->handleRequest('POST', '/api/admin/portal-config/reset', [], [], 'csrf-autoadmin-test');
+        $this->assertSame(200, $resetPortal['status']);
+        $this->assertSame('#0063B9', $resetPortal['data']['portal_config']['color_primario']);
+        $this->assertTrue($resetPortal['data']['portal_config']['mostrar_accesos_demo']);
+        $this->assertCount(4, $resetPortal['data']['portal_config']['dimensiones_encuesta']);
+
+        $ctrl->handleRequest('POST', '/api/admin/config', ['plazo_legal_dias_habiles' => 20], [], 'csrf-autoadmin-test');
+        $resetCfg = $ctrl->handleRequest('POST', '/api/admin/config/reset', [], [], 'csrf-autoadmin-test');
+        $this->assertSame(200, $resetCfg['status']);
+        $this->assertSame(15, $resetCfg['data']['config']['plazo_legal_dias_habiles']);
+
+        $this->assertTrue($store->verificarCadenaAuditoria());
+    }
 }

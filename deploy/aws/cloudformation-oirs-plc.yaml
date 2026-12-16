@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >
-  Despliegue automatizado OIRS + Encuestas Anonimas + WordPress (DSM Padre Las Casas)
+  Despliegue automatizado OIRS Autoadministrable v2.1 + Encuestas Anonimas + WordPress (DSM Padre Las Casas)
   sobre 1 Amazon EC2 (Ubuntu 24.04 LTS + Nginx + PHP-FPM) + 1 Amazon RDS MariaDB privado (TLS)
   + Elastic IP + Security Groups aislados. Compatible con AWS Academy Learner Lab (sin roles IAM).
 
@@ -31,6 +31,12 @@ Metadata:
           - RepoBranch
           - WpAdminUser
           - WpAdminPass
+      - Label:
+          default: '4. Personalizacion Inicial OIRS Autoadministrable (editable luego en Web y WP)'
+        Parameters:
+          - PortalInstitucionNombre
+          - PortalColorPrimario
+          - PortalModoDemo
 
 Parameters:
   VpcId:
@@ -119,6 +125,27 @@ Parameters:
     AllowedPattern: '^[A-Za-z0-9._!-]{8,32}$'
     ConstraintDescription: Usa entre 8 y 32 caracteres (letras, numeros, . _ ! -).
     Description: Contrasena inicial para wp-admin (por defecto DemoAdmin2026!).
+
+  PortalInstitucionNombre:
+    Type: String
+    Default: 'PADRE LAS CASAS'
+    AllowedPattern: '^[^"\\]{3,80}$'
+    Description: Nombre institucional inicial en cabecera OIRS (100% autoadministrable despues desde navegador).
+
+  PortalColorPrimario:
+    Type: String
+    Default: '#0063B9'
+    AllowedPattern: '^#[0-9A-Fa-f]{6}$'
+    ConstraintDescription: Usa formato hexadecimal de 6 digitos (ej. #0063B9).
+    Description: Color institucional primario inicial del portal OIRS (editable en vivo desde Admin OIRS y WordPress).
+
+  PortalModoDemo:
+    Type: String
+    Default: 'true'
+    AllowedValues:
+      - 'true'
+      - 'false'
+    Description: true muestra botones de acceso rapido para evaluacion docente; false activa Modo Produccion limpio.
 
 Conditions:
   HasKeyName: !Not
@@ -330,20 +357,55 @@ Resources:
 
           php "$TARGET_DIR/dsm-oirs-app/database/seed.php"
 
+          php -r '
+            require "'"$TARGET_DIR"'/dsm-oirs-app/vendor/autoload.php";
+            $s = new DsmOirs\JsonStoreService("'"$TARGET_DIR"'/dsm-oirs-app/storage/json");
+            $s->guardarPortalConfig([
+              "institucion_nombre" => "${PortalInstitucionNombre}",
+              "color_primario" => "${PortalColorPrimario}",
+              "mostrar_accesos_demo" => ("${PortalModoDemo}" === "true"),
+              "portal_embed_url" => "/oirs/"
+            ]);
+          '
+
           wp plugin activate dsm-oirs-plc --path="$TARGET_DIR/wordpress" --allow-root
+          wp eval "if (function_exists('dsm_oirs_ensure_roles_and_caps')) { dsm_oirs_ensure_roles_and_caps(); }" --path="$TARGET_DIR/wordpress" --allow-root || true
+          wp post delete 1 --force --path="$TARGET_DIR/wordpress" --allow-root >/dev/null 2>&1 || true
+
           PAGE_ID="$(wp post list --post_type=page --name=portal-oirs --field=ID --path="$TARGET_DIR/wordpress" --allow-root || true)"
           if [ -z "$PAGE_ID" ]; then
             PAGE_CONTENT="$(printf '[dsm_oirs_portal]\n\n[dsm_oirs_noticias]\n')"
             PAGE_ID="$(wp post create --post_type=page --post_title="Portal OIRS — Salud Padre Las Casas" --post_name="portal-oirs" --post_status=publish --post_content="$PAGE_CONTENT" --porcelain --path="$TARGET_DIR/wordpress" --allow-root)"
           fi
+          PRENSA_ID="$(wp user get prensa.dsm --field=ID --path="$TARGET_DIR/wordpress" --allow-root 2>/dev/null || echo 1)"
           NEWS_EXIST="$(wp post list --post_type=post --post_status=publish --post_name=portal-oirs-y-campana-de-atencion-primaria-2026 --field=ID --path="$TARGET_DIR/wordpress" --allow-root || true)"
           if [ -z "$NEWS_EXIST" ]; then
-            PRENSA_ID="$(wp user get prensa.dsm --field=ID --path="$TARGET_DIR/wordpress" --allow-root 2>/dev/null || echo 1)"
             wp post create --post_type=post --post_author="$PRENSA_ID" --post_title="Portal OIRS y Campaña de Atención Primaria 2026" --post_content="La red de salud municipal de Padre Las Casas recuerda a la comunidad que puede ingresar reclamos, consultas y felicitaciones en línea con seguimiento por folio y encuesta 100% anónima." --post_status=publish --path="$TARGET_DIR/wordpress" --allow-root >/dev/null || true
+          fi
+          NEWS2_EXIST="$(wp post list --post_type=post --post_status=publish --post_name=atencion-de-urgencia-sar-24-horas-y-horarios-cesfam --field=ID --path="$TARGET_DIR/wordpress" --allow-root || true)"
+          if [ -z "$NEWS2_EXIST" ]; then
+            wp post create --post_type=post --post_author="$PRENSA_ID" --post_title="Atención de Urgencia SAR 24 Horas y Horarios CESFAM" --post_content="Informamos a vecinas y vecinos que el SAR Padre Las Casas mantiene atención de urgencia las 24 horas, mientras que los mesones OIRS de CESFAM atienden de lunes a viernes." --post_status=publish --path="$TARGET_DIR/wordpress" --allow-root >/dev/null || true
           fi
           wp option update show_on_front page --path="$TARGET_DIR/wordpress" --allow-root
           wp option update page_on_front "$PAGE_ID" --path="$TARGET_DIR/wordpress" --allow-root
           wp option update dsm_oirs_portal_embed_url "/oirs/" --path="$TARGET_DIR/wordpress" --allow-root
+
+          cat > /usr/local/bin/oirs-sync-github <<'EOSYNC'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd /home/ubuntu/oirs-plc-aws
+          git pull
+          cp -a dsm-oirs-app/src/. /var/www/oirs-plc/dsm-oirs-app/src/
+          cp -a dsm-oirs-app/public/. /var/www/oirs-plc/dsm-oirs-app/public/
+          cp -a dsm-oirs-app/database/. /var/www/oirs-plc/dsm-oirs-app/database/
+          cp -a dsm-oirs-app/tests/. /var/www/oirs-plc/dsm-oirs-app/tests/
+          cp -a wordpress/wp-content/plugins/dsm-oirs-plc/. /var/www/oirs-plc/wordpress/wp-content/plugins/dsm-oirs-plc/
+          wp eval "if (function_exists('dsm_oirs_ensure_roles_and_caps')) { dsm_oirs_ensure_roles_and_caps(); }" --path=/var/www/oirs-plc/wordpress --allow-root || true
+          chown -R www-data:www-data /var/www/oirs-plc/dsm-oirs-app /var/www/oirs-plc/wordpress/wp-content/plugins/dsm-oirs-plc
+          chmod -R 775 /var/www/oirs-plc/dsm-oirs-app/storage
+          curl -fsS http://127.0.0.1/oirs/api/health && echo ""
+          EOSYNC
+          chmod +x /usr/local/bin/oirs-sync-github
 
           mkdir -p "$TARGET_DIR/dsm-oirs-app/storage/json" "$TARGET_DIR/wordpress/wp-content/uploads"
           chown -R www-data:www-data "$TARGET_DIR"

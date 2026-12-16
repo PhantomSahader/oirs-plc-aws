@@ -47,15 +47,34 @@ class JsonStoreService
     public function guardarEncuesta(string $idEstablecimiento, array $evaluacion, string $comentarios, string $jtiHash, string $origen = 'WEB'): array
     {
         $records = $this->readCollection('encuestas_satisfaccion.json');
-        $doc = [
-            '_id' => bin2hex(random_bytes(12)),
-            'id_establecimiento' => $idEstablecimiento,
-            'evaluacion' => [
+        $portalCfg = $this->obtenerPortalConfig();
+        $dims = is_array($portalCfg['dimensiones_encuesta'] ?? null) ? $portalCfg['dimensiones_encuesta'] : [];
+
+        $evalSanitizada = [];
+        foreach ($dims as $dim) {
+            if (!is_array($dim) || empty($dim['activa'])) {
+                continue;
+            }
+            $clave = (string) ($dim['clave'] ?? '');
+            if ($clave === '') {
+                continue;
+            }
+            $evalSanitizada[$clave] = max(1, min(5, (int) ($evaluacion[$clave] ?? 5)));
+        }
+
+        if (empty($evalSanitizada)) {
+            $evalSanitizada = [
                 'trato_personal' => max(1, min(5, (int) ($evaluacion['trato_personal'] ?? 5))),
                 'tiempo_espera' => max(1, min(5, (int) ($evaluacion['tiempo_espera'] ?? 5))),
                 'infraestructura_limpieza' => max(1, min(5, (int) ($evaluacion['infraestructura_limpieza'] ?? 5))),
                 'claridad_indicaciones_medicas' => max(1, min(5, (int) ($evaluacion['claridad_indicaciones_medicas'] ?? 5))),
-            ],
+            ];
+        }
+
+        $doc = [
+            '_id' => bin2hex(random_bytes(12)),
+            'id_establecimiento' => $idEstablecimiento,
+            'evaluacion' => $evalSanitizada,
             'comentarios' => trim(strip_tags($comentarios)),
             'metadatos_disociados' => [
                 'origen' => $origen,
@@ -206,9 +225,9 @@ class JsonStoreService
         return $this->readCollection('bitacora_auditoria.json');
     }
 
-    public function obtenerConfigGlobal(): array
+    public static function configGlobalDefaults(): array
     {
-        $defaults = [
+        return [
             'plazo_legal_dias_habiles' => 15,
             'umbral_rojo_dias' => 2,
             'umbral_amarillo_dias' => 5,
@@ -216,6 +235,11 @@ class JsonStoreService
             'minutos_bloqueo_login' => 15,
             'limite_filas_bandeja' => 100,
         ];
+    }
+
+    public function obtenerConfigGlobal(): array
+    {
+        $defaults = self::configGlobalDefaults();
         $path = $this->baseDir . DIRECTORY_SEPARATOR . 'config_global.json';
         if (!file_exists($path)) {
             return $defaults;
@@ -246,6 +270,14 @@ class JsonStoreService
         return $nuevo;
     }
 
+    public function restaurarConfigGlobalDefaults(): array
+    {
+        $defaults = self::configGlobalDefaults();
+        $path = $this->baseDir . DIRECTORY_SEPARATOR . 'config_global.json';
+        file_put_contents($path, json_encode($defaults, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . "\n", LOCK_EX);
+        return $defaults;
+    }
+
     public static function portalConfigDefaults(): array
     {
         return [
@@ -267,6 +299,86 @@ class JsonStoreService
             'unidades_derivacion' => ['SOME', 'Farmacia', 'Atención Médica', 'Dental', 'Urgencias SAR', 'Dirección Médica'],
             'portal_embed_url' => '',
             'ocultar_chrome_en_embed' => false,
+            'aviso_activo' => true,
+            'aviso_tipo' => 'info',
+            'aviso_titulo' => 'Atención Presencial y Red de Urgencias',
+            'aviso_texto' => 'Mesón OIRS en CESFAM de lunes a viernes (08:00 a 16:30 hrs). Urgencias SAR Padre Las Casas operativo 24 horas.',
+            'color_primario' => '#0063B9',
+            'color_secundario' => '#09579C',
+            'color_acento' => '#C41E3A',
+            'mostrar_accesos_demo' => true,
+            'tipologias_oirs' => [
+                ['codigo' => 'RECLAMO', 'etiqueta' => 'Reclamo', 'activa' => true],
+                ['codigo' => 'CONSULTA', 'etiqueta' => 'Consulta', 'activa' => true],
+                ['codigo' => 'SUGERENCIA', 'etiqueta' => 'Sugerencia', 'activa' => true],
+                ['codigo' => 'SOLICITUD', 'etiqueta' => 'Solicitud', 'activa' => true],
+                ['codigo' => 'FELICITACION', 'etiqueta' => 'Felicitación', 'activa' => true],
+            ],
+            'dimensiones_encuesta' => [
+                ['clave' => 'trato_personal', 'titulo' => 'Trato y Amabilidad del Personal', 'pregunta' => '¿Fueron respetuosos y claros al atenderte?', 'activa' => true],
+                ['clave' => 'tiempo_espera', 'titulo' => 'Tiempos de Espera', 'pregunta' => '¿Esperaste un tiempo razonable en atención o farmacia?', 'activa' => true],
+                ['clave' => 'infraestructura_limpieza', 'titulo' => 'Limpieza y Comodidad del Recinto', 'pregunta' => '¿Estaban limpias las salas de espera y boxes?', 'activa' => true],
+                ['clave' => 'claridad_indicaciones_medicas', 'titulo' => 'Claridad de Indicaciones Médicas', 'pregunta' => '¿El profesional explicó con palabras sencillas tu tratamiento?', 'activa' => true],
+            ],
+            'plantillas_respuesta' => [
+                [
+                    'titulo' => 'Acoge reclamo y asigna atención prioritaria',
+                    'contenido' => 'Se revisó su solicitud junto a la jefatura del establecimiento, instruyendo medidas correctivas en la unidad correspondiente y coordinando atención prioritaria conforme a la Ley N.° 20.584.',
+                ],
+                [
+                    'titulo' => 'Respuesta informativa a consulta ciudadana',
+                    'contenido' => 'En atención a su consulta ingresada en OIRS Salud Padre Las Casas, informamos los horarios, requisitos y canales vigentes del establecimiento para acceder a la prestación consultada.',
+                ],
+                [
+                    'titulo' => 'Agradecimiento y derivación de sugerencia',
+                    'contenido' => 'Agradecemos su sugerencia ciudadana. Fue incorporada en la revisión del equipo de calidad del establecimiento para fortalecer la mejora continua de nuestra atención primaria.',
+                ],
+                [
+                    'titulo' => 'Reconocimiento institucional por felicitación',
+                    'contenido' => 'Agradecemos sinceramente su felicitación. Su mensaje fue compartido con la dirección y el equipo de salud del establecimiento como reconocimiento a su compromiso con la comunidad.',
+                ],
+            ],
+            'comunicados_portal' => [
+                [
+                    'titulo' => 'Campaña de Vacunación y Atención Preventiva 2026',
+                    'fecha' => '2026-12-12',
+                    'categoria' => 'Salud Preventiva',
+                    'resumen' => 'Acércate a tu CESFAM o Posta Rural de lunes a viernes con tu cédula de identidad para actualizar tus controles preventivos anuales.',
+                    'activo' => true,
+                ],
+                [
+                    'titulo' => 'Atención de Urgencia 24/7 en SAR Padre Las Casas',
+                    'fecha' => '2026-12-10',
+                    'categoria' => 'Red de Urgencias',
+                    'resumen' => 'El Servicio de Atención Primaria de Urgencia de Alta Resolutividad (SAR) atiende las 24 horas ante urgencias respiratorias y generales.',
+                    'activo' => true,
+                ],
+            ],
+            'faqs_portal' => [
+                [
+                    'pregunta' => '¿En cuántos días recibiré respuesta oficial a mi solicitud OIRS?',
+                    'respuesta' => 'Por Ley N.° 20.584, el plazo máximo legal es de 15 días hábiles, descontando automáticamente sábados, domingos y feriados legales.',
+                    'activa' => true,
+                ],
+                [
+                    'pregunta' => '¿La encuesta de satisfacción guarda mi RUT, nombre o dirección IP?',
+                    'respuesta' => 'No. Cumpliendo la Ley N.° 19.628, la encuesta utiliza un token efímero anónimo y jamás almacena RUT, nombre, correo ni dirección IP.',
+                    'activa' => true,
+                ],
+                [
+                    'pregunta' => '¿Puedo ingresar un reclamo o solicitud en nombre de un adulto mayor o hijo?',
+                    'respuesta' => 'Sí. En el Paso 3 del formulario marca la opción "Estoy escribiendo en nombre de otra persona" para indicar los datos del paciente representado.',
+                    'activa' => true,
+                ],
+            ],
+            'detalle_centros' => [
+                'CESFAM Padre Las Casas' => ['horario' => 'Lun a Vie 08:00 - 20:00 hrs', 'direccion' => 'Av. Pleiteado N° 682, Padre Las Casas', 'telefono' => '452 590410'],
+                'CESFAM Las Colinas' => ['horario' => 'Lun a Vie 08:00 - 20:00 hrs', 'direccion' => 'Villa Las Colinas, Padre Las Casas', 'telefono' => '452 590420'],
+                'CESFAM Pulmahue' => ['horario' => 'Lun a Vie 08:00 - 20:00 hrs', 'direccion' => 'Av. Pulmahue N° 1350, Padre Las Casas', 'telefono' => '452 590430'],
+                'CESFAM Conunhuenu' => ['horario' => 'Lun a Vie 08:00 - 20:00 hrs', 'direccion' => 'Sector Conunhuenu, Padre Las Casas', 'telefono' => '452 590440'],
+                'SAR Padre Las Casas' => ['horario' => 'Atención Urgencia 24/7 (Todos los días)', 'direccion' => 'Acceso Sur Padre Las Casas', 'telefono' => '452 590450'],
+                'Posta Rural San Ramón' => ['horario' => 'Lun a Vie 08:30 - 16:30 hrs • Ronda Médica', 'direccion' => 'Sector Rural San Ramón Km 18', 'telefono' => '452 590460'],
+            ],
         ];
     }
 
@@ -284,14 +396,35 @@ class JsonStoreService
         return array_merge($defaults, $decoded);
     }
 
+    private static function decodeJsonOrArray(mixed $val): ?array
+    {
+        if (is_array($val)) {
+            return $val;
+        }
+        if (is_string($val) && trim($val) !== '') {
+            $parsed = json_decode($val, true);
+            return is_array($parsed) ? $parsed : null;
+        }
+        return null;
+    }
+
     public function guardarPortalConfig(array $input): array
     {
         $actual = $this->obtenerPortalConfig();
         $cleanStr = static function (string $key, int $maxLen) use ($input, $actual): string {
             if (!array_key_exists($key, $input)) {
-                return (string) $actual[$key];
+                return (string) ($actual[$key] ?? '');
             }
             return mb_substr(trim(strip_tags((string) $input[$key])), 0, $maxLen);
+        };
+
+        $cleanHex = static function (string $key, string $fallback) use ($input, $actual): string {
+            if (!array_key_exists($key, $input)) {
+                $cur = (string) ($actual[$key] ?? $fallback);
+                return preg_match('/^#[0-9A-Fa-f]{6}$/', $cur) ? strtoupper($cur) : $fallback;
+            }
+            $val = trim((string) $input[$key]);
+            return preg_match('/^#[0-9A-Fa-f]{6}$/', $val) ? strtoupper($val) : (string) ($actual[$key] ?? $fallback);
         };
 
         $unidades = $actual['unidades_derivacion'];
@@ -318,6 +451,218 @@ class JsonStoreService
             $embedUrl = (string) $actual['portal_embed_url'];
         }
 
+        $avisoTipo = (string) ($actual['aviso_tipo'] ?? 'info');
+        if (array_key_exists('aviso_tipo', $input)) {
+            $cand = strtolower(trim((string) $input['aviso_tipo']));
+            if (in_array($cand, ['info', 'alerta', 'urgente', 'exito'], true)) {
+                $avisoTipo = $cand;
+            }
+        }
+
+        // 1. Tipologías OIRS autoadministrables (ajustadas al ENUM relacional)
+        $tipologias = $actual['tipologias_oirs'];
+        if (array_key_exists('tipologias_oirs', $input)) {
+            $rawTip = self::decodeJsonOrArray($input['tipologias_oirs']);
+            if ($rawTip !== null) {
+                $allowedCodes = ['RECLAMO', 'CONSULTA', 'SUGERENCIA', 'SOLICITUD', 'FELICITACION'];
+                $defaultMap = [];
+                foreach (self::portalConfigDefaults()['tipologias_oirs'] as $dt) {
+                    $defaultMap[$dt['codigo']] = $dt;
+                }
+                $byCode = [];
+                foreach ($rawTip as $item) {
+                    if (!is_array($item)) {
+                        continue;
+                    }
+                    $cod = strtoupper(trim((string) ($item['codigo'] ?? '')));
+                    if (!in_array($cod, $allowedCodes, true)) {
+                        continue;
+                    }
+                    $etq = mb_substr(trim(strip_tags((string) ($item['etiqueta'] ?? $defaultMap[$cod]['etiqueta']))), 0, 40);
+                    $byCode[$cod] = [
+                        'codigo' => $cod,
+                        'etiqueta' => $etq !== '' ? $etq : $defaultMap[$cod]['etiqueta'],
+                        'activa' => (bool) ($item['activa'] ?? true),
+                    ];
+                }
+                if (!empty($byCode)) {
+                    $mergedTip = [];
+                    $hasActive = false;
+                    foreach ($allowedCodes as $cod) {
+                        $entry = $byCode[$cod] ?? ($defaultMap[$cod]);
+                        if ($entry['activa']) {
+                            $hasActive = true;
+                        }
+                        $mergedTip[] = $entry;
+                    }
+                    if (!$hasActive) {
+                        $mergedTip[0]['activa'] = true;
+                    }
+                    $tipologias = $mergedTip;
+                }
+            }
+        }
+
+        // 2. Dimensiones dinámicas de encuesta anónima (con resguardo Ley 19.628 contra claves PII)
+        $dimensiones = $actual['dimensiones_encuesta'];
+        if (array_key_exists('dimensiones_encuesta', $input)) {
+            $rawDim = self::decodeJsonOrArray($input['dimensiones_encuesta']);
+            if ($rawDim !== null) {
+                $forbiddenTokens = ['run', 'rut', 'ip_origen', 'id_folio', 'email', 'correo', 'nombre_solicitante'];
+                $parsedDims = [];
+                $seenKeys = [];
+                foreach ($rawDim as $idx => $d) {
+                    if (!is_array($d) || count($parsedDims) >= 8) {
+                        continue;
+                    }
+                    $titulo = mb_substr(trim(strip_tags((string) ($d['titulo'] ?? ''))), 0, 80);
+                    $pregunta = mb_substr(trim(strip_tags((string) ($d['pregunta'] ?? ''))), 0, 160);
+                    if ($titulo === '') {
+                        continue;
+                    }
+                    $rawKey = strtolower(trim((string) ($d['clave'] ?? '')));
+                    if ($rawKey === '') {
+                        $ascii = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $titulo);
+                        $rawKey = strtolower((string) ($ascii !== false ? $ascii : $titulo));
+                    }
+                    $clave = trim((string) preg_replace('/[^a-z0-9_]+/', '_', $rawKey), '_');
+                    $clave = substr($clave !== '' ? $clave : ('dimension_' . ($idx + 1)), 0, 40);
+
+                    $contienePii = false;
+                    foreach ($forbiddenTokens as $tok) {
+                        if (str_contains($clave, $tok)) {
+                            $contienePii = true;
+                            break;
+                        }
+                    }
+                    if ($contienePii || isset($seenKeys[$clave])) {
+                        continue;
+                    }
+                    $seenKeys[$clave] = true;
+                    $parsedDims[] = [
+                        'clave' => $clave,
+                        'titulo' => $titulo,
+                        'pregunta' => $pregunta !== '' ? $pregunta : 'Califica de 1 a 5 estrellas.',
+                        'activa' => array_key_exists('activa', $d) ? (bool) $d['activa'] : true,
+                    ];
+                }
+                if (!empty($parsedDims)) {
+                    $anyAct = false;
+                    foreach ($parsedDims as $pd) {
+                        if ($pd['activa']) {
+                            $anyAct = true;
+                            break;
+                        }
+                    }
+                    if (!$anyAct) {
+                        $parsedDims[0]['activa'] = true;
+                    }
+                    $dimensiones = $parsedDims;
+                }
+            }
+        }
+
+        // 3. Plantillas de respuesta rápida institucional
+        $plantillas = $actual['plantillas_respuesta'];
+        if (array_key_exists('plantillas_respuesta', $input)) {
+            $rawPl = self::decodeJsonOrArray($input['plantillas_respuesta']);
+            if ($rawPl !== null) {
+                $parsedPl = [];
+                foreach ($rawPl as $pl) {
+                    if (!is_array($pl) || count($parsedPl) >= 12) {
+                        continue;
+                    }
+                    $tit = mb_substr(trim(strip_tags((string) ($pl['titulo'] ?? ''))), 0, 90);
+                    $cnt = mb_substr(trim(strip_tags((string) ($pl['contenido'] ?? ''))), 0, 800);
+                    if ($tit !== '' && $cnt !== '') {
+                        $parsedPl[] = ['titulo' => $tit, 'contenido' => $cnt];
+                    }
+                }
+                $plantillas = $parsedPl;
+            }
+        }
+
+        // 4. Comunicados / Noticias del Portal OIRS
+        $comunicados = $actual['comunicados_portal'];
+        if (array_key_exists('comunicados_portal', $input)) {
+            $rawCom = self::decodeJsonOrArray($input['comunicados_portal']);
+            if ($rawCom !== null) {
+                $parsedCom = [];
+                foreach ($rawCom as $cm) {
+                    if (!is_array($cm) || count($parsedCom) >= 10) {
+                        continue;
+                    }
+                    $tit = mb_substr(trim(strip_tags((string) ($cm['titulo'] ?? ''))), 0, 120);
+                    $res = mb_substr(trim(strip_tags((string) ($cm['resumen'] ?? ''))), 0, 400);
+                    if ($tit === '' || $res === '') {
+                        continue;
+                    }
+                    $cat = mb_substr(trim(strip_tags((string) ($cm['categoria'] ?? 'Comunicado DSM'))), 0, 50);
+                    $fec = trim(strip_tags((string) ($cm['fecha'] ?? date('Y-m-d'))));
+                    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fec)) {
+                        $fec = date('Y-m-d');
+                    }
+                    $parsedCom[] = [
+                        'titulo' => $tit,
+                        'fecha' => $fec,
+                        'categoria' => $cat !== '' ? $cat : 'Comunicado DSM',
+                        'resumen' => $res,
+                        'activo' => array_key_exists('activo', $cm) ? (bool) $cm['activo'] : true,
+                    ];
+                }
+                $comunicados = $parsedCom;
+            }
+        }
+
+        // 5. Preguntas Frecuentes (FAQ) del Portal OIRS
+        $faqs = $actual['faqs_portal'];
+        if (array_key_exists('faqs_portal', $input)) {
+            $rawFaq = self::decodeJsonOrArray($input['faqs_portal']);
+            if ($rawFaq !== null) {
+                $parsedFaq = [];
+                foreach ($rawFaq as $fq) {
+                    if (!is_array($fq) || count($parsedFaq) >= 12) {
+                        continue;
+                    }
+                    $preg = mb_substr(trim(strip_tags((string) ($fq['pregunta'] ?? ''))), 0, 180);
+                    $resp = mb_substr(trim(strip_tags((string) ($fq['respuesta'] ?? ''))), 0, 600);
+                    if ($preg === '' || $resp === '') {
+                        continue;
+                    }
+                    $parsedFaq[] = [
+                        'pregunta' => $preg,
+                        'respuesta' => $resp,
+                        'activa' => array_key_exists('activa', $fq) ? (bool) $fq['activa'] : true,
+                    ];
+                }
+                $faqs = $parsedFaq;
+            }
+        }
+
+        // 6. Detalle informativo por centro de salud (horario, dirección, teléfono)
+        $detalleCentros = is_array($actual['detalle_centros'] ?? null) ? $actual['detalle_centros'] : [];
+        if (array_key_exists('detalle_centros', $input)) {
+            $rawDet = self::decodeJsonOrArray($input['detalle_centros']);
+            if ($rawDet !== null) {
+                $parsedDet = [];
+                foreach ($rawDet as $nombreCentro => $info) {
+                    if (!is_string($nombreCentro) || !is_array($info) || count($parsedDet) >= 30) {
+                        continue;
+                    }
+                    $cleanKey = mb_substr(trim(strip_tags($nombreCentro)), 0, 100);
+                    if ($cleanKey === '') {
+                        continue;
+                    }
+                    $parsedDet[$cleanKey] = [
+                        'horario' => mb_substr(trim(strip_tags((string) ($info['horario'] ?? ''))), 0, 100),
+                        'direccion' => mb_substr(trim(strip_tags((string) ($info['direccion'] ?? ''))), 0, 140),
+                        'telefono' => mb_substr(trim(strip_tags((string) ($info['telefono'] ?? ''))), 0, 40),
+                    ];
+                }
+                $detalleCentros = $parsedDet;
+            }
+        }
+
         $nuevo = [
             'institucion_nombre' => $cleanStr('institucion_nombre', 80),
             'institucion_subtitulo' => $cleanStr('institucion_subtitulo', 100),
@@ -339,11 +684,37 @@ class JsonStoreService
             'ocultar_chrome_en_embed' => array_key_exists('ocultar_chrome_en_embed', $input)
                 ? (bool) $input['ocultar_chrome_en_embed']
                 : (bool) $actual['ocultar_chrome_en_embed'],
+            'aviso_activo' => array_key_exists('aviso_activo', $input)
+                ? (bool) $input['aviso_activo']
+                : (bool) ($actual['aviso_activo'] ?? true),
+            'aviso_tipo' => $avisoTipo,
+            'aviso_titulo' => $cleanStr('aviso_titulo', 100),
+            'aviso_texto' => $cleanStr('aviso_texto', 320),
+            'color_primario' => $cleanHex('color_primario', '#0063B9'),
+            'color_secundario' => $cleanHex('color_secundario', '#09579C'),
+            'color_acento' => $cleanHex('color_acento', '#C41E3A'),
+            'mostrar_accesos_demo' => array_key_exists('mostrar_accesos_demo', $input)
+                ? (bool) $input['mostrar_accesos_demo']
+                : (bool) ($actual['mostrar_accesos_demo'] ?? true),
+            'tipologias_oirs' => $tipologias,
+            'dimensiones_encuesta' => $dimensiones,
+            'plantillas_respuesta' => $plantillas,
+            'comunicados_portal' => $comunicados,
+            'faqs_portal' => $faqs,
+            'detalle_centros' => $detalleCentros,
         ];
 
         $path = $this->baseDir . DIRECTORY_SEPARATOR . 'portal_config.json';
         file_put_contents($path, json_encode($nuevo, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n", LOCK_EX);
         return $nuevo;
+    }
+
+    public function restaurarPortalConfigDefaults(): array
+    {
+        $defaults = self::portalConfigDefaults();
+        $path = $this->baseDir . DIRECTORY_SEPARATOR . 'portal_config.json';
+        file_put_contents($path, json_encode($defaults, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n", LOCK_EX);
+        return $defaults;
     }
 
     public function verificarCadenaAuditoria(): bool

@@ -130,8 +130,10 @@ fi
 echo "=== 5. Ejecutando esquema MariaDB y datos de prueba OIRS (seed.php) ==="
 php "${TARGET_DIR}/dsm-oirs-app/database/seed.php"
 
-echo "=== 6. Activando plugin dsm-oirs-plc y creando página principal con shortcode ==="
+echo "=== 6. Activando plugin dsm-oirs-plc v2.1 y creando página principal con shortcodes ==="
 wp plugin activate dsm-oirs-plc --path="${TARGET_DIR}/wordpress" --allow-root
+wp eval "if (function_exists('dsm_oirs_ensure_roles_and_caps')) { dsm_oirs_ensure_roles_and_caps(); }" --path="${TARGET_DIR}/wordpress" --allow-root || true
+wp post delete 1 --force --path="${TARGET_DIR}/wordpress" --allow-root >/dev/null 2>&1 || true
 
 PAGE_ID="$(wp post list --post_type=page --name=portal-oirs --field=ID --path="${TARGET_DIR}/wordpress" --allow-root || true)"
 if [[ -z "${PAGE_ID}" ]]; then
